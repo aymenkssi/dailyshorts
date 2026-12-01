@@ -360,7 +360,7 @@ def draw_ranking(ds, data, year, rows=10):
         T((bx0 + 26, by0 + 52 + 28 * i), ln, f(21), "#3A2A2E")
 
     # barres
-    row_h, x0, x1 = 70, 108, W - 44
+    row_h, x0, x1 = 72, 108, W - 44
     lo, hi = min(v for _, v in shown), max(v for _, v in shown)
     zero = 0 if lo <= 0 or (hi - lo) / hi > 0.55 else lo - (hi - lo) * 0.9  # axe tronqué si les valeurs sont proches
     for i, (fips, v) in enumerate(shown):
@@ -375,14 +375,14 @@ def draw_ranking(ds, data, year, rows=10):
         R((x0 - 8, yy + 14, xe, yy + 54), 27, fill=col)
         # rang
         d.ellipse([(56) * S, (yy + 2) * S, (104) * S, (yy + 50) * S], fill="white", outline=col, width=4 * S)
-        T((80, yy + 26), str(i + 1), f(26), col, "mm")
+        T((80, yy + 26), str(i + 1), f(30), col, "mm")
         # nom
-        T((x0 + 14, yy + 27), names[fips], f(27), "white", "lm")
+        T((x0 + 16, yy + 27), names[fips], f(33), "white" if i < 6 else "#2A0F1F", "lm")
         # pastille valeur
         label = ds["fmt"](v)
-        vw = d.textlength(label, font=f(27)) / S + 34
+        vw = d.textlength(label, font=f(32)) / S + 36
         R((xe - vw + 14, yy - 2, xe + 14, yy + 56), 29, fill="white", outline=col, width=4 * S)
-        T((xe - vw / 2 + 14, yy + 27), label, f(27), "#2A0F1F", "mm")
+        T((xe - vw / 2 + 14, yy + 27), label, f(32), "#2A0F1F", "mm")
 
     # repère de comparaison : l'État médian (calculé sur les 51 valeurs)
     ys = y_bars + rows * row_h + 18
