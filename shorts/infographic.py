@@ -377,7 +377,7 @@ def draw_ranking(ds, data, year, rows=10):
         d.ellipse([(56) * S, (yy + 2) * S, (104) * S, (yy + 50) * S], fill="white", outline=col, width=4 * S)
         T((80, yy + 26), str(i + 1), f(30), col, "mm")
         # nom
-        T((x0 + 16, yy + 27), names[fips], f(33), "white" if i < 6 else "#2A0F1F", "lm")
+        T((x0 + 16, yy + 27), names[fips], f(33), "#0B3D2E", "lm")
         # pastille valeur
         label = ds["fmt"](v)
         vw = d.textlength(label, font=f(32)) / S + 36
