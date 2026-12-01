@@ -8,7 +8,7 @@ ENV PYTHONUNBUFFERED=1 \
 # ffmpeg : montage ; espeak-ng : prononciation des mots inconnus (Kokoro) ; tzdata : heure de Paris ;
 # curl : installation de Claude Code
 RUN apt-get update \
- && apt-get install -y --no-install-recommends ffmpeg espeak-ng tzdata curl ca-certificates \
+ && apt-get install -y --no-install-recommends ffmpeg espeak-ng tzdata curl ca-certificates libcairo2 \
  && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app

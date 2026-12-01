@@ -111,7 +111,7 @@ def choose(day):
     """(jeu de données, style) du jour : rotation déterministe, carte et classement en alternance."""
     n = dt.date.fromisoformat(day).toordinal()
     i = n % len(CATALOG)
-    return i, "map" if (n // len(CATALOG) + i) % 2 == 0 else "bars"
+    return i, "ranking"
 
 
 # ---------------- données ----------------
@@ -301,6 +301,107 @@ def draw_bars(ds, data, year):
     return img
 
 
+# ---------------- classement « pastilles » (style des infographies à barres en capsule) ----------------
+RANK_COLORS = ["#B3203A", "#C62F3C", "#D84B3C", "#E8683A", "#F0853A", "#F4A03A", "#F5B33C", "#F5C242", "#F5CC52", "#F5D668"]
+
+
+def _lerp(c1, c2, t):
+    a, b = [tuple(int(c[i:i + 2], 16) for i in (1, 3, 5)) for c in (c1, c2)]
+    return tuple(int(a[i] + (b[i] - a[i]) * t) for i in range(3))
+
+
+def draw_ranking(ds, data, year, rows=10):
+    """Top 10 en barres capsule (rouge → jaune), valeur dans une pastille blanche, bulle d'info, illustration du thème."""
+    from . import decor
+    S = 2
+    img = Image.new("RGB", (W * S, H * S))
+    d = ImageDraw.Draw(img)
+    for y in range(H * S):  # fond crème → pêche
+        t = y / (H * S)
+        d.line([(0, y), (W * S, y)], fill=(int(255 - 6 * t), int(243 - 32 * t), int(232 - 24 * t)))
+    f = lambda n: font(n * S)  # noqa: E731
+    R = lambda box, r, **kw: d.rounded_rectangle([v * S for v in box], radius=r * S, **kw)  # noqa: E731
+    T = lambda xy, txt, fn, fill, anchor="la": d.text((xy[0] * S, xy[1] * S), txt, font=fn, fill=fill, anchor=anchor)  # noqa: E731
+
+    geo = json.loads(GEO.read_text())
+    names = {k: v["name"] for k, v in geo.items()}
+    top = sorted(data.items(), key=lambda kv: -kv[1])
+    shown = top[:rows]
+    dark = "#2A0F1F"
+
+    # titre (largeur réservée à gauche de la bulle d'info) + mot clé dans une pastille
+    ft = f(64)
+    y = 52
+    for line in wrap(d, ds["head"], ft, 640 * S):
+        T((56, y), line, ft, dark)
+        y += 74
+    tw = d.textlength(ds["pill"], font=ft) / S
+    R((56 + 3, y + 8, 56 + tw + 46 + 3, y + 90 + 4), 12, fill=(200, 170, 165))  # ombre
+    R((56, y + 4, 56 + tw + 46, y + 90), 12, fill="#B3203A")
+    T((79, y + 47), ds["pill"], ft, "white", "lm")
+    y += 112
+    T((58, y), ds["sub"].upper(), f(22), "#6B5A5E")
+    y_bars = max(y + 52, 380)
+
+    # bulle d'information (faits réels : meilleur, plus bas, écart)
+    (hf, hv), (lf, lv) = top[0], top[-1]
+    ratio = hv / lv if lv else 0
+    lines = [f"{names[hf]} leads at {ds['fmt'](hv)}.", f"Lowest: {names[lf]} ({ds['fmt'](lv)})."]
+    if ratio >= 1.3:
+        lines.append(f"The top state is {ratio:.1f}x the bottom one.")
+    bx0, by0, bx1 = 720, 56, W - 40
+    wrapped = [w for ln in lines for w in wrap(d, ln, f(21), (bx1 - bx0 - 40) * S)]
+    bh = 62 + 28 * len(wrapped)
+    R((bx0 + 3, by0 + 5, bx1 + 3, by0 + bh + 5), 12, fill=(222, 196, 190))
+    R((bx0, by0, bx1, by0 + bh), 12, fill="white")
+    R((bx0, by0, bx0 + 8, by0 + bh), 4, fill="#B3203A")
+    T((bx0 + 26, by0 + 16), "Did you know?", f(23), "#B3203A")
+    for i, ln in enumerate(wrapped):
+        T((bx0 + 26, by0 + 52 + 28 * i), ln, f(21), "#3A2A2E")
+
+    # barres
+    row_h, x0, x1 = 72, 108, W - 44
+    lo, hi = min(v for _, v in shown), max(v for _, v in shown)
+    zero = 0 if lo <= 0 or (hi - lo) / hi > 0.55 else lo - (hi - lo) * 0.9  # axe tronqué si les valeurs sont proches
+    for i, (fips, v) in enumerate(shown):
+        yy = y_bars + i * row_h
+        col = RANK_COLORS[i]
+        R((x0 - 8, yy, x1, yy + 54), 27, fill=(250, 226, 224))  # piste
+        frac = 0.40 + 0.60 * ((v - zero) / (hi - zero))
+        xe = x0 + (x1 - x0 - 40) * frac
+        c2 = RANK_COLORS[min(i + 1, rows - 1)]
+        R((x0 - 8, yy, xe, yy + 54), 27, fill=col)
+        R((x0 - 8, yy, xe, yy + 24), 27, fill=tuple(min(255, int(c + 22)) for c in _lerp(col, c2, 0)))  # reflet
+        R((x0 - 8, yy + 14, xe, yy + 54), 27, fill=col)
+        # rang
+        d.ellipse([(56) * S, (yy + 2) * S, (104) * S, (yy + 50) * S], fill="white", outline=col, width=4 * S)
+        T((80, yy + 26), str(i + 1), f(30), col, "mm")
+        # nom
+        T((x0 + 16, yy + 27), names[fips], f(33), "white" if i < 6 else "#2A0F1F", "lm")
+        # pastille valeur
+        label = ds["fmt"](v)
+        vw = d.textlength(label, font=f(32)) / S + 36
+        R((xe - vw + 14, yy - 2, xe + 14, yy + 56), 29, fill="white", outline=col, width=4 * S)
+        T((xe - vw / 2 + 14, yy + 27), label, f(32), "#2A0F1F", "mm")
+
+    # repère de comparaison : l'État médian (calculé sur les 51 valeurs)
+    ys = y_bars + rows * row_h + 18
+    med = sorted(data.values())[len(data) // 2]
+    T((58, ys), "FOR COMPARISON", f(22), dark)
+    R((56, ys + 40, 56 + 440, ys + 88), 24, fill=(176, 168, 176))
+    mlabel = ds["fmt"](med)
+    R((56 + 440 - 150, ys + 38, 56 + 440 + 8, ys + 90), 26, fill="white", outline=(176, 168, 176), width=4 * S)
+    T((56 + 440 - 71, ys + 64), mlabel, f(25), dark, "mm")
+    T((58, ys + 104), "Median state (of 50 states + DC)", f(19), "#6B5A5E")
+
+    # illustration du thème, en bas à droite
+    size = 330
+    ic = decor.render(ds["key"], size * S)
+    img.paste(ic, ((W - size - 20) * S, (H - size - 40) * S), ic)
+    T((58, H - 36), f"SOURCE: U.S. CENSUS BUREAU, AMERICAN COMMUNITY SURVEY 5-YEAR ESTIMATES ({year - 4}–{year}).", f(17), "#6B5A5E")
+    return img.resize((W, H), Image.LANCZOS)
+
+
 def caption(ds, data, year):
     geo = json.loads(GEO.read_text())
     names = {k: v["name"] for k, v in geo.items()}
@@ -327,7 +428,7 @@ def generate(day, out_dir, start=0):
         except RuntimeError as e:
             errors.append(str(e))
             continue
-        img = (draw_map if style == "map" else draw_bars)(ds, data, year)
+        img = draw_ranking(ds, data, year)
         img.save(out_dir / "infographic.png")
         img.save(out_dir / "infographic.jpg", quality=93)
         meta = caption(ds, data, year) | {"dataset": ds["key"], "style": style, "year": year}
