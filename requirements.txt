@@ -9,3 +9,4 @@ google-auth>=2.23
 google-auth-oauthlib>=1.1
 opencv-python-headless
 transformers
+cairosvg
