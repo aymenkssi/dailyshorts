@@ -205,7 +205,8 @@ def pop_topic():
 
 # ---------- État d'une journée ----------
 PLATFORMS = ("youtube", "instagram", "tiktok", "facebook")
-FLAGS = ("send_youtube", "send_instagram", "send_tiktok", "send_facebook", "generated", "gen_tried", "approved", "rejected", "publish_now", "done", "failed", "running")
+FLAGS = ("send_youtube", "send_instagram", "send_tiktok", "send_facebook",
+         "send_youtube_long", "send_instagram_long", "send_tiktok_long", "send_facebook_long", "generated", "gen_tried", "approved", "rejected", "publish_now", "done", "failed", "running")
 
 
 def valid_day(day):

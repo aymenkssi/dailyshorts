@@ -23,6 +23,8 @@
   {% endif %}
   {% if d.videos.short %}<span class="mute small">Envoyer le Short :</span>
     {% for k, n in (('youtube', 'YouTube'), ('instagram', 'Instagram'), ('tiktok', 'TikTok (brouillon)'), ('facebook', 'Facebook')) %}{{ post('/videos/' ~ d.day ~ '/send_' ~ k, n, csrf, '', 'Envoyer le Short sur ' ~ n ~ ' maintenant ? Il sera renvoyé même s’il l’a déjà été.') }}{% endfor %}{% endif %}
+  {% if d.videos.long %}<span class="mute small">Envoyer la vidéo longue :</span>
+    {% for k, n in (('youtube', 'YouTube'), ('instagram', 'Instagram'), ('tiktok', 'TikTok (brouillon)'), ('facebook', 'Facebook')) %}{{ post('/videos/' ~ d.day ~ '/send_' ~ k ~ '_long', n, csrf, '', 'Envoyer la vidéo longue sur ' ~ n ~ ' maintenant ? Elle sera renvoyée même si elle l’a déjà été.') }}{% endfor %}{% endif %}
   {% if not d.flags.done %}{{ post('/videos/' ~ d.day ~ '/redo', 'Refaire les vidéos', csrf, '', 'Supprimer ces vidéos et en créer de nouvelles ? Cela consomme le quota d’images du jour.') }}{% endif %}
 {% endif %}
 </div>

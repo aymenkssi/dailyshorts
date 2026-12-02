@@ -183,10 +183,17 @@ def tick():
 
     # renvoi manuel du Short sur une plateforme (boutons de l'admin), même pour une journée déjà publiée
     manual = [p for p in store.PLATFORMS if has(f"send_{p}")]
-    if manual and store.day_dir(day).exists():
-        run_step(day, "envoi du Short (" + ", ".join(manual) + ")", ["--platforms", ",".join(manual), "--force"])
-        for p in manual:
-            store.set_flag(day, f"send_{p}", False)
+    manual_long = [p for p in store.PLATFORMS if has(f"send_{p}_long")]
+    if (manual or manual_long) and store.day_dir(day).exists():
+        if manual:
+            run_step(day, "envoi du Short (" + ", ".join(manual) + ")", ["--platforms", ",".join(manual), "--force"])
+            for p in manual:
+                store.set_flag(day, f"send_{p}", False)
+        if manual_long:
+            run_step(day, "envoi de la vidéo longue (" + ", ".join(manual_long) + ")",
+                     ["--platforms", ",".join(manual_long), "--kind", "long", "--force"])
+            for p in manual_long:
+                store.set_flag(day, f"send_{p}_long", False)
         return True
 
     if infographic_step(s, now, day):

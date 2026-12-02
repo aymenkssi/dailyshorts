@@ -294,6 +294,9 @@ def video_action(day: str, action: str):
     elif action == "redo":
         shutil.rmtree(store.day_dir(day), ignore_errors=True)
         return back("/", "Vidéos supprimées : une nouvelle création démarre dans la minute.")
+    elif action.startswith("send_") and action.endswith("_long") and action[5:-5] in store.PLATFORMS and st["videos"]["long"]:
+        store.set_flag(day, action)
+        msg = f"Envoi de la vidéo longue sur {action[5:-5].capitalize()} demandé : il démarre dans la minute (suivi dans le journal)."
     elif action.startswith("send_") and action[5:] in store.PLATFORMS and st["videos"]["short"]:
         store.set_flag(day, action)
         msg = f"Envoi du Short sur {action[5:].capitalize()} demandé : il démarre dans la minute (suivi dans le journal)."

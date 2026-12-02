@@ -265,8 +265,8 @@ def main():
         if args.kind and kind != args.kind:
             continue
         if only and args.force:
-            if kind != "short":
-                continue  # renvoi manuel : uniquement le Short (jamais la vidéo longue en double)
+            if kind != (args.kind or "short"):
+                continue  # renvoi manuel : le Short, ou la vidéo longue seulement si --kind long est demandé
             enabled = True  # même si la plateforme ou le Short y sont coupés dans les réglages
         elif str(results.get(name, "")).startswith("OK"):
             continue
