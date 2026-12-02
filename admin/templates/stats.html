@@ -3,27 +3,32 @@
 {% block body %}
 <h1>Statistiques</h1>
 <p class="mute small">Chiffres mis à jour au plus toutes les 15 minutes.</p>
+<div class="card" style="margin-bottom:16px"><label for="plat">Plateforme</label>
+  <select id="plat" aria-label="Choisir la plateforme à afficher">
+    <option value="youtube">YouTube</option><option value="instagram">Instagram</option>
+    <option value="facebook">Facebook</option><option value="tiktok">TikTok</option><option value="all">Toutes</option>
+  </select></div>
 <div class="grid">
-<div class="card"><h2>YouTube</h2>
+<div class="card" data-p="youtube"><h2>YouTube</h2>
   {% if yt.error %}<p><span class="pill warn">indisponible</span></p><p class="small">{{ yt.error }}</p>
   {% else %}<p class="mute small">{{ yt.name }}</p><div class="kpis">
     <div class="kpi"><span>Abonnés</span><b>{{ m.n(yt.subscribers) }}</b></div>
     <div class="kpi"><span>Vues</span><b>{{ m.n(yt.views) }}</b></div>
     <div class="kpi"><span>Vidéos</span><b>{{ m.n(yt.videos) }}</b></div></div>{% endif %}
 </div>
-<div class="card"><h2>Instagram</h2>
+<div class="card" data-p="instagram"><h2>Instagram</h2>
   {% if ig.error %}<p><span class="pill warn">{{ 'non connecté' if ig.error == 'non connecté' else 'indisponible' }}</span></p>{% if ig.error != 'non connecté' %}<p class="small">{{ ig.error }}</p>{% endif %}
   {% else %}<p class="mute small">@{{ ig.name }}</p><div class="kpis">
     <div class="kpi"><span>Abonnés</span><b>{{ m.n(ig.followers) }}</b></div>
     <div class="kpi"><span>Publications</span><b>{{ m.n(ig.media) }}</b></div></div>{% endif %}
 </div>
-<div class="card"><h2>Facebook</h2>
+<div class="card" data-p="facebook"><h2>Facebook</h2>
   {% if fb.error %}<p><span class="pill warn">{{ 'non connecté' if fb.error == 'non connecté' else 'indisponible' }}</span></p>{% if fb.error != 'non connecté' %}<p class="small">{{ fb.error }}</p>{% endif %}
   {% else %}<p class="mute small">{{ fb.name }}</p><div class="kpis">
     <div class="kpi"><span>Abonnés</span><b>{{ m.n(fb.followers) }}</b></div>
     <div class="kpi"><span>Vidéos (30 j)</span><b>{{ m.n(fb_rows|length) }}</b></div></div>{% endif %}
 </div>
-<div class="card"><h2>TikTok</h2>
+<div class="card" data-p="tiktok"><h2>TikTok</h2>
   {% if tt.error %}<p><span class="pill warn">{{ 'non connecté' if tt.error == 'non connecté' else 'indisponible' }}</span></p>{% if tt.error != 'non connecté' %}<p class="small">{{ tt.error }}</p>{% endif %}
   {% else %}<p class="mute small">{{ tt.name }}</p><div class="kpis">
     <div class="kpi"><span>Abonnés</span><b>{{ m.n(tt.followers) }}</b></div>
@@ -33,7 +38,7 @@
 </div>
 {% macro fmt(f) -%}<span class="pill {{ 'ok' if f == 'Short' else '' }}">{{ f }}</span>{%- endmacro %}
 
-<div class="card" style="margin-top:16px"><h2>YouTube — vidéos des 30 derniers jours</h2>
+<div class="card" data-p="youtube" style="margin-top:16px"><h2>YouTube — vidéos des 30 derniers jours</h2>
 {% if yt_rows and not yt.error %}<div class="scroll"><table>
 <tr><th>Date</th><th>Format</th><th>Titre</th><th class="num">Vues</th><th class="num">J'aime</th><th class="num">Commentaires</th><th>Visibilité</th></tr>
 {% for r in yt_rows %}{% set v = yt.per_video.get(r.id) %}
@@ -45,7 +50,7 @@
 {% else %}<p class="mute">Aucune vidéo publiée sur YouTube pour l'instant.</p>{% endif %}
 </div>
 
-<div class="card" style="margin-top:16px"><h2>Instagram — vidéos des 30 derniers jours</h2>
+<div class="card" data-p="instagram" style="margin-top:16px"><h2>Instagram — vidéos des 30 derniers jours</h2>
 {% if ig_rows and not ig.error %}<div class="scroll"><table>
 <tr><th>Date</th><th>Format</th><th>Titre</th><th class="num">Vues</th><th class="num">J'aime</th><th class="num">Commentaires</th></tr>
 {% for r in ig_rows %}{% set v = ig.per_media.get(r.id) %}
@@ -59,7 +64,7 @@
 {% else %}<p class="mute">Aucune vidéo publiée sur Instagram par le pipeline pour l'instant.</p>{% endif %}
 </div>
 
-<div class="card" style="margin-top:16px"><h2>Facebook — vidéos des 30 derniers jours</h2>
+<div class="card" data-p="facebook" style="margin-top:16px"><h2>Facebook — vidéos des 30 derniers jours</h2>
 {% if fb_rows and not fb.error %}<div class="scroll"><table>
 <tr><th>Date</th><th>Format</th><th>Titre</th><th class="num">Vues</th><th class="num">J'aime</th><th class="num">Commentaires</th></tr>
 {% for r in fb_rows %}{% set v = fb.per_video.get(r.id) %}
@@ -73,7 +78,7 @@
 {% else %}<p class="mute">Aucune vidéo publiée sur Facebook par le pipeline pour l'instant.</p>{% endif %}
 </div>
 
-<div class="card" style="margin-top:16px"><h2>TikTok — dernières vidéos</h2>
+<div class="card" data-p="tiktok" style="margin-top:16px"><h2>TikTok — dernières vidéos</h2>
 {% if tt.error %}<p class="mute">Disponible une fois TikTok connecté.</p>
 {% elif tt.list %}<div class="scroll"><table>
 <tr><th>Date</th><th>Format</th><th>Titre</th><th class="num">Vues</th><th class="num">J'aime</th><th class="num">Commentaires</th><th class="num">Partages</th></tr>
