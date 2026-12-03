@@ -240,6 +240,16 @@ def infographic_now(day: str):
     return back("/", "Infographie demandée : création et publication dans la minute (suivi dans le journal).")
 
 
+@app.post("/infographic/{day}/regen")
+def infographic_regen(day: str):
+    if not store.valid_day(day) or day != today():
+        raise HTTPException(404)
+    d = store.OUTPUT / "infographic" / day
+    d.mkdir(parents=True, exist_ok=True)
+    (d / ".regen").touch()
+    return back("/", "Nouvelle image demandée : elle sera prête dans la minute. Publie-la ensuite avec « Relancer la publication ».")
+
+
 @app.get("/", response_class=HTMLResponse)
 def dashboard(request: Request):
     days = store.list_days(8)

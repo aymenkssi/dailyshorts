@@ -158,6 +158,17 @@ def infographic_step(s, now, day):
     """Infographie quotidienne : indépendante des vidéos (dossier output/infographic/<jour>/).
     Un seul essai automatique ; en cas d'échec, le bouton de l'admin (fichier .now) relance."""
     d = ROOT / "output" / "infographic" / day
+    if (d / ".regen").exists():  # bouton « Autre image » : nouvelle image, sans publier
+        try:
+            shift = int((d / ".shift").read_text() or 0) + 1
+        except (OSError, ValueError):
+            shift = 1
+        (d / ".shift").write_text(str(shift))
+        (d / ".regen").unlink(missing_ok=True)
+        run_step(day, "nouvelle image d'infographie", ["--regen", "--no-publish", "--shift", str(shift)],
+                 script="post_image.py", retries=0)
+        (d / "published.json").unlink(missing_ok=True)  # nouvelle image : elle pourra être publiée
+        return True
     manual = (d / ".now").exists()
     if not manual and not (s["daily_infographic"] and now >= at(now.date(), s["infographic_at"])
                            and not (d / ".done").exists() and not (d / ".failed").exists()):

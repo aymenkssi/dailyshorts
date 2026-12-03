@@ -34,6 +34,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--date", default=dt.date.today().isoformat())
     ap.add_argument("--regen", action="store_true")
+    ap.add_argument("--shift", type=int, default=0, help="avec --regen : passe à une autre image (0 = celle du cycle)")
     ap.add_argument("--no-publish", action="store_true")
     ap.add_argument("--force", action="store_true", help="republier même si déjà publié")
     args = ap.parse_args()
@@ -42,7 +43,7 @@ def main():
     d = OUT / args.date
     d.mkdir(parents=True, exist_ok=True)
     if args.regen or not (d / "infographic.jpg").exists():
-        meta = infographic.generate(args.date, d)
+        meta = infographic.generate(args.date, d, args.shift)
         print(f"infographie : {meta['dataset']} ({meta['style']}, ACS {meta['year']})")
     meta = json.loads((d / "meta.json").read_text())
     if args.no_publish:

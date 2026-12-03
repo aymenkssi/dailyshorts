@@ -166,9 +166,9 @@ def enabled_scopes():
     return out or ["usa"]
 
 
-def choose(day):
+def choose(day, shift=0):
     """(zone, jeu de données) du jour : cycle fixe États-Unis → Europe → Monde → Chine → Amériques."""
-    n = dt.date.fromisoformat(day).toordinal()
+    n = dt.date.fromisoformat(day).toordinal() + shift  # shift > 0 : « autre image » demandée depuis l'admin
     scopes = enabled_scopes()
     sc = scopes[n % len(scopes)]
     cycle = n // len(scopes)
@@ -595,11 +595,11 @@ def caption(ds, board):
     return {"title": title, "description": "\n".join(lines), "hashtags": [t for t in tags if t]}
 
 
-def generate(day, out_dir):
+def generate(day, out_dir, shift=0):
     """Crée l'image du jour (PNG + JPEG) et ses textes dans out_dir. Essaie d'autres jeux de données, puis d'autres zones."""
     out_dir = Path(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
-    scope, ds0 = choose(day)
+    scope, ds0 = choose(day, shift)
     order = [(scope, ds0)]
     cat = CATALOG if scope == "usa" else WB_CATALOG
     order += [(scope, ds) for ds in cat if ds is not ds0]
