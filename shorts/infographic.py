@@ -35,7 +35,7 @@ pct = lambda v: f"{v:.1f}%"  # noqa: E731
 
 
 def short_num(v):
-    return f"{v / 1e6:.1f}M" if v >= 1e6 else f"{v / 1e3:.0f}K"
+    return f"{v / 1e9:.2f}B" if v >= 1e9 else f"{v / 1e6:.1f}M" if v >= 1e6 else f"{v / 1e3:.0f}K"
 
 
 def short_money(v):
@@ -107,15 +107,77 @@ CATALOG = [
 assert len(CATALOG) % 2 == 1, "catalogue : nombre impair requis (carte et classement alternent d'un tour à l'autre)"
 
 
+SCOPES = ["usa", "europe", "world", "china", "americas"]
+PILLS = {"europe": "IN EUROPE", "world": "IN THE WORLD", "china": "CHINA VS THE WORLD", "americas": "IN THE AMERICAS"}
+SCOPE_TAGS = {"usa": "USA Maps Census", "europe": "Europe EU", "world": "World Global", "china": "China Economy", "americas": "Americas"}
+WB = "https://api.worldbank.org/v2"
+EUROPE = set("ALB AND AUT BLR BEL BIH BGR HRV CYP CZE DNK EST FIN FRA DEU GRC HUN ISL IRL ITA XKX LVA LIE LTU LUX MLT MDA MCO "
+              "MNE NLD MKD NOR POL PRT ROU RUS SMR SRB SVK SVN ESP SWE CHE UKR GBR".split())
+AMERICAS_REGIONS = {"NAC", "LCN"}
+NAMES = {"Korea, Rep.": "South Korea", "Korea, Dem. People's Rep.": "North Korea", "Russian Federation": "Russia",
+         "Egypt, Arab Rep.": "Egypt", "Iran, Islamic Rep.": "Iran", "Turkiye": "Turkey", "Venezuela, RB": "Venezuela",
+         "Hong Kong SAR, China": "Hong Kong", "Macao SAR, China": "Macao", "Slovak Republic": "Slovakia",
+         "Czechia": "Czechia", "Bahamas, The": "Bahamas", "Gambia, The": "Gambia", "Yemen, Rep.": "Yemen",
+         "Congo, Dem. Rep.": "DR Congo", "Congo, Rep.": "Congo", "Syrian Arab Republic": "Syria", "Lao PDR": "Laos",
+         "Kyrgyz Republic": "Kyrgyzstan", "Micronesia, Fed. Sts.": "Micronesia", "St. Lucia": "Saint Lucia",
+         "Viet Nam": "Vietnam", "Brunei Darussalam": "Brunei", "Cabo Verde": "Cape Verde", "Cote d'Ivoire": "Ivory Coast",
+         "Gambia": "Gambia", "West Bank and Gaza": "Palestine", "Curacao": "Curaçao"}
+_WB_CACHE = {}
+
+
+def trillions(v):
+    return f"${v / 1e12:.1f}T" if v >= 1e12 else f"${v / 1e9:.0f}B" if v >= 1e9 else f"${v / 1e6:.0f}M"
+
+
+def _wb_cat(key, code, head, sub, fmt, rng, tags):
+    return dict(key=key, code=code, head=head, sub=sub, fmt=fmt, rng=rng, tags=tags, src="wb")
+
+
+WB_CATALOG = [
+    _wb_cat("gdp_pc", "NY.GDP.PCAP.CD", "THE HIGHEST INCOME PER PERSON", "GDP per capita, current US$", money, (800, 80e3), "#gdp #economy"),
+    _wb_cat("gdp", "NY.GDP.MKTP.CD", "THE BIGGEST ECONOMIES", "Gross domestic product, current US$", trillions, (1e9, 6e12), "#gdp #economy"),
+    _wb_cat("wpop", "SP.POP.TOTL", "THE MOST POPULATED COUNTRIES", "Total population", short_num, (1e6, 2e8), "#population"),
+    _wb_cat("life", "SP.DYN.LE00.IN", "THE LONGEST LIFE EXPECTANCY", "Life expectancy at birth, years", lambda v: f"{v:.1f} yrs", (50, 85), "#health #lifeexpectancy"),
+    _wb_cat("unemp", "SL.UEM.TOTL.ZS", "THE HIGHEST UNEMPLOYMENT", "Unemployment, % of the labor force", pct, (1, 20), "#jobs #unemployment"),
+    _wb_cat("infl", "FP.CPI.TOTL.ZG", "THE HIGHEST INFLATION", "Consumer price inflation, annual %", pct, (-2, 30), "#inflation #prices"),
+    _wb_cat("wnet", "IT.NET.USER.ZS", "THE MOST CONNECTED COUNTRIES", "Individuals using the internet, % of population", pct, (10, 100), "#internet #tech"),
+    _wb_cat("co2", "EN.ATM.CO2E.PC", "THE BIGGEST CO2 EMISSIONS PER PERSON", "CO2 emissions, metric tons per capita", lambda v: f"{v:.1f} t", (0.1, 30), "#climate #co2"),
+    _wb_cat("wurban", "SP.URB.TOTL.IN.ZS", "THE MOST URBANIZED COUNTRIES", "Urban population, % of total", pct, (20, 100), "#cities #urban"),
+    _wb_cat("educ", "SE.XPD.TOTL.GD.ZS", "THE BIGGEST SPENDERS ON EDUCATION", "Government spending on education, % of GDP", pct, (1, 10), "#education"),
+    _wb_cat("health", "SH.XPD.CHEX.GD.ZS", "THE BIGGEST HEALTH SPENDING", "Health expenditure, % of GDP", pct, (2, 12), "#healthcare"),
+    _wb_cat("fert", "SP.DYN.TFRT.IN", "THE HIGHEST BIRTH RATES", "Babies per woman (fertility rate)", lambda v: f"{v:.2f}", (1, 6), "#birthrate #population"),
+    _wb_cat("old", "SP.POP.65UP.TO.ZS", "THE OLDEST POPULATIONS", "Population aged 65 and above, % of total", pct, (2, 25), "#aging #population"),
+    _wb_cat("exports", "NE.EXP.GNFS.ZS", "THE MOST EXPORT-DRIVEN ECONOMIES", "Exports of goods and services, % of GDP", pct, (10, 150), "#trade #exports"),
+    _wb_cat("renew", "EG.ELC.RNEW.ZS", "THE MOST RENEWABLE ELECTRICITY", "Renewable electricity output, % of total", pct, (1, 95), "#energy #renewables"),
+    _wb_cat("infant", "SP.DYN.IMRT.IN", "THE HIGHEST INFANT MORTALITY", "Deaths per 1,000 live births", lambda v: f"{v:.1f}", (2, 60), "#health"),
+    _wb_cat("mobile", "IT.CEL.SETS.P2", "THE MOST MOBILE PHONES", "Mobile subscriptions per 100 people", lambda v: f"{v:.0f}", (40, 180), "#mobile #tech"),
+    _wb_cat("forest", "AG.LND.FRST.ZS", "THE MOST FORESTED COUNTRIES", "Forest area, % of land area", pct, (1, 70), "#forests #nature"),
+    _wb_cat("growth", "NY.GDP.MKTP.KD.ZG", "THE FASTEST-GROWING ECONOMIES", "GDP growth, annual %", pct, (0, 8), "#growth #economy"),
+    _wb_cat("military", "MS.MIL.XPND.GD.ZS", "THE BIGGEST MILITARY SPENDING", "Military expenditure, % of GDP", pct, (0.5, 5), "#defense"),
+    _wb_cat("density", "EN.POP.DNST", "THE MOST CROWDED COUNTRIES", "People per square kilometer", lambda v: f"{v:,.0f}/km²", (10, 500), "#population #density"),
+    _wb_cat("popgrow", "SP.POP.GROW", "THE FASTEST-GROWING POPULATIONS", "Population growth, annual %", pct, (0, 4), "#population #growth"),
+]
+
+
+def enabled_scopes():
+    on = lambda v: os.environ.get(v, "true").lower() in ("1", "true", "yes")  # noqa: E731
+    out = [sc for sc in SCOPES if on(f"INFO_{sc.upper()}")]
+    return out or ["usa"]
+
+
 def choose(day):
-    """(jeu de données, style) du jour : rotation déterministe, carte et classement en alternance."""
+    """(zone, jeu de données) du jour : cycle fixe États-Unis → Europe → Monde → Chine → Amériques."""
     n = dt.date.fromisoformat(day).toordinal()
-    i = n % len(CATALOG)
-    return i, "ranking"
+    scopes = enabled_scopes()
+    sc = scopes[n % len(scopes)]
+    cycle = n // len(scopes)
+    if sc == "usa":
+        return sc, CATALOG[cycle % len(CATALOG)]
+    return sc, WB_CATALOG[(cycle * 3 + SCOPES.index(sc) * 5) % len(WB_CATALOG)]
 
 
 # ---------------- données ----------------
-def fetch(ds):
+def census_fetch(ds):
     """{fips: valeur} pour 50 États + DC, avec l'année la plus récente disponible. Lève RuntimeError si douteux."""
     last = None
     if not os.environ.get("CENSUS_API_KEY"):
@@ -156,6 +218,96 @@ def fetch(ds):
                 raise
             last = (last + " | " if last else "") + f"{year} : {e}"
     raise RuntimeError(f"jeu de données « {ds['key']} » indisponible ({last})")
+
+
+def _get(url, params):
+    r = requests.get(url, params=params, timeout=90, headers={"User-Agent": "Mozilla/5.0 (compatible; dailyshorts/1.0)"})
+    r.raise_for_status()
+    return r.json()
+
+
+def wb_countries():
+    """{iso3: {name, region}} des vrais pays (agrégats exclus) ayant au moins 1 million d'habitants."""
+    if "countries" in _WB_CACHE:
+        return _WB_CACHE["countries"]
+    meta = _get(f"{WB}/country", {"format": "json", "per_page": 400})[1]
+    base = {c["id"]: {"name": NAMES.get(c["name"], c["name"].split(",")[0]), "region": c["region"]["id"]}
+            for c in meta if c["region"]["id"] != "NA"}
+    pop = wb_latest("SP.POP.TOTL")
+    out = {k: v for k, v in base.items() if k in pop and pop[k][0] >= 1e6}
+    _WB_CACHE["countries"] = out
+    return out
+
+
+def wb_latest(code):
+    """{iso3: (valeur, année)} : dernière valeur connue sur les 8 dernières années."""
+    key = "ind:" + code
+    if key in _WB_CACHE:
+        return _WB_CACHE[key]
+    y1 = dt.date.today().year
+    data = _get(f"{WB}/country/all/indicator/{code}", {"format": "json", "per_page": 20000, "date": f"{y1 - 8}:{y1}"})
+    if not isinstance(data, list) or len(data) < 2 or not data[1]:
+        raise RuntimeError(f"indicateur {code} : réponse vide de la Banque mondiale")
+    best = {}
+    for row in data[1]:
+        iso, v, yr = row.get("countryiso3code"), row.get("value"), row.get("date")
+        if iso and v is not None and yr and (iso not in best or int(yr) > best[iso][1]):
+            best[iso] = (float(v), int(yr))
+    _WB_CACHE[key] = best
+    return best
+
+
+def wb_board(ds, scope):
+    """Classement de pays pour une zone (europe, americas, world ou china = monde avec la Chine mise en avant)."""
+    countries = wb_countries()
+    vals = wb_latest(ds["code"])
+    ids = [k for k in countries if k in vals]
+    if scope == "europe":
+        ids = [k for k in ids if k in EUROPE]
+    elif scope == "americas":
+        ids = [k for k in ids if countries[k]["region"] in AMERICAS_REGIONS]
+    if not ids:
+        raise RuntimeError(f"{ds['key']} : aucun pays")
+    ymax = max(vals[k][1] for k in ids)
+    ids = [k for k in ids if vals[k][1] >= ymax - 2]  # années comparables
+    need = {"world": 60, "china": 60, "europe": 20, "americas": 15}[scope]
+    if len(ids) < need:
+        raise RuntimeError(f"{ds['key']} ({scope}) : {len(ids)} pays seulement (minimum {need})")
+    data = {k: vals[k][0] for k in ids}
+    med = sorted(data.values())[len(data) // 2]
+    lo, hi = ds["rng"]
+    if not lo <= med <= hi:
+        raise RuntimeError(f"{ds['key']} : médiane {med:.3g} hors de la plage plausible {ds['rng']}")
+    if scope == "china" and "CHN" not in data:
+        raise RuntimeError(f"{ds['key']} : pas de valeur pour la Chine")
+    years = sorted({vals[k][1] for k in ids})
+    ylabel = str(years[-1]) if years[0] == years[-1] else f"{years[0]}–{years[-1]}"
+    n = len(data)
+    where = {"europe": "EUROPEAN", "americas": "AMERICAN"}.get(scope, "")
+    return {"values": data, "names": {k: countries[k]["name"] for k in ids}, "entity": "country", "plural": "countries",
+            "pill": PILLS[scope], "highlight": "CHN" if scope == "china" else None, "scope": scope, "year": ymax,
+            "median_note": f"Median country (of {n} countries)",
+            "source": f"SOURCE: WORLD BANK, WORLD DEVELOPMENT INDICATORS ({ds['code']}), {ylabel}. COUNTRIES WITH 1M+ PEOPLE.",
+            "source_text": f"World Bank, World Development Indicators ({ds['code']}), {ylabel}; countries with 1M+ people.",
+            "tags": SCOPE_TAGS[scope] + " " + where}
+
+
+def census_board(ds):
+    year, data = census_fetch(ds)
+    geo = json.loads(GEO.read_text())
+    return {"values": data, "names": {k: v["name"] for k, v in geo.items()}, "entity": "state", "plural": "states",
+            "pill": ds["pill"], "highlight": None, "scope": "usa", "year": year,
+            "median_note": "Median state (of 50 states + DC)",
+            "source": f"SOURCE: U.S. CENSUS BUREAU, AMERICAN COMMUNITY SURVEY 5-YEAR ESTIMATES ({year - 4}–{year}).",
+            "source_text": f"U.S. Census Bureau, ACS 5-Year Estimates ({year - 4}–{year}).", "tags": SCOPE_TAGS["usa"]}
+
+
+def fetch(ds, scope="usa"):
+    """Tableau de données prêt à dessiner, pour une zone et un jeu de données. Lève RuntimeError si douteux."""
+    try:
+        return census_board(ds) if scope == "usa" else wb_board(ds, scope)
+    except requests.RequestException as e:
+        raise RuntimeError(f"jeu de données « {ds['key']} » ({scope}) indisponible : {e}") from e
 
 
 # ---------------- dessin ----------------
@@ -310,7 +462,7 @@ def _lerp(c1, c2, t):
     return tuple(int(a[i] + (b[i] - a[i]) * t) for i in range(3))
 
 
-def draw_ranking(ds, data, year, rows=10):
+def draw_ranking(ds, board, rows=10):
     """Top 10 en barres capsule (rouge → jaune), valeur dans une pastille blanche, bulle d'info, illustration du thème."""
     from . import decor
     S = 2
@@ -323,10 +475,13 @@ def draw_ranking(ds, data, year, rows=10):
     R = lambda box, r, **kw: d.rounded_rectangle([v * S for v in box], radius=r * S, **kw)  # noqa: E731
     T = lambda xy, txt, fn, fill, anchor="la": d.text((xy[0] * S, xy[1] * S), txt, font=fn, fill=fill, anchor=anchor)  # noqa: E731
 
-    geo = json.loads(GEO.read_text())
-    names = {k: v["name"] for k, v in geo.items()}
+    data, names, entity = board["values"], board["names"], board["entity"]
     top = sorted(data.items(), key=lambda kv: -kv[1])
+    rank = {k: i + 1 for i, (k, _) in enumerate(top)}
+    hl = board["highlight"]
     shown = top[:rows]
+    if hl and hl not in [k for k, _ in shown]:
+        shown = top[:rows - 1] + [(hl, data[hl])]  # le pays mis en avant apparaît toujours, avec son vrai rang
     dark = "#2A0F1F"
 
     # titre (largeur réservée à gauche de la bulle d'info) + mot clé dans une pastille
@@ -335,10 +490,16 @@ def draw_ranking(ds, data, year, rows=10):
     for line in wrap(d, ds["head"], ft, 640 * S):
         T((56, y), line, ft, dark)
         y += 74
-    tw = d.textlength(ds["pill"], font=ft) / S
+    pill = board["pill"]
+    fpill = ft
+    for sz in range(64, 35, -4):  # la pastille reste à gauche de la bulle d'info
+        fpill = f(sz)
+        if d.textlength(pill, font=fpill) / S <= 640 - 46:
+            break
+    tw = d.textlength(pill, font=fpill) / S
     R((56 + 3, y + 8, 56 + tw + 46 + 3, y + 90 + 4), 12, fill=(200, 170, 165))  # ombre
     R((56, y + 4, 56 + tw + 46, y + 90), 12, fill="#B3203A")
-    T((79, y + 47), ds["pill"], ft, "white", "lm")
+    T((79, y + 47), pill, fpill, "white", "lm")
     y += 112
     T((58, y), ds["sub"].upper(), f(22), "#6B5A5E")
     y_bars = max(y + 52, 380)
@@ -346,9 +507,15 @@ def draw_ranking(ds, data, year, rows=10):
     # bulle d'information (faits réels : meilleur, plus bas, écart)
     (hf, hv), (lf, lv) = top[0], top[-1]
     ratio = hv / lv if lv else 0
-    lines = [f"{names[hf]} leads at {ds['fmt'](hv)}.", f"Lowest: {names[lf]} ({ds['fmt'](lv)})."]
-    if ratio >= 1.3:
-        lines.append(f"The top state is {ratio:.1f}x the bottom one.")
+    if hl:
+        lines = [f"{names[hl]} ranks #{rank[hl]} of {len(data)} countries ({ds['fmt'](data[hl])}).",
+                 f"Top: {names[hf]} ({ds['fmt'](hv)})."]
+        if "USA" in data and hl != "USA":
+            lines.append(f"United States: #{rank['USA']} ({ds['fmt'](data['USA'])}).")
+    else:
+        lines = [f"{names[hf]} leads at {ds['fmt'](hv)}.", f"Lowest: {names[lf]} ({ds['fmt'](lv)})."]
+        if ratio >= 1.3:
+            lines.append(f"The top {entity} is {ratio:.1f}x the bottom one.")
     bx0, by0, bx1 = 720, 56, W - 40
     wrapped = [w for ln in lines for w in wrap(d, ln, f(21), (bx1 - bx0 - 40) * S)]
     bh = 62 + 28 * len(wrapped)
@@ -367,6 +534,8 @@ def draw_ranking(ds, data, year, rows=10):
         yy = y_bars + i * row_h
         col = RANK_COLORS[i]
         R((x0 - 8, yy, x1, yy + 54), 27, fill=(250, 226, 224))  # piste
+        if fips == hl:
+            R((x0 - 14, yy - 5, x1 + 6, yy + 59), 32, outline="#F2A900", width=5 * S)  # pays mis en avant
         frac = 0.40 + 0.60 * ((v - zero) / (hi - zero))
         xe = x0 + (x1 - x0 - 40) * frac
         c2 = RANK_COLORS[min(i + 1, rows - 1)]
@@ -375,7 +544,7 @@ def draw_ranking(ds, data, year, rows=10):
         R((x0 - 8, yy + 14, xe, yy + 54), 27, fill=col)
         # rang
         d.ellipse([(56) * S, (yy + 2) * S, (104) * S, (yy + 50) * S], fill="white", outline=col, width=4 * S)
-        T((80, yy + 26), str(i + 1), f(30), col, "mm")
+        T((80, yy + 26), str(rank[fips]), f(30 if rank[fips] < 10 else 26), col, "mm")
         # nom
         T((x0 + 16, yy + 27), names[fips], f(33), "white" if i < 6 else "#2A0F1F", "lm")
         # pastille valeur
@@ -392,46 +561,52 @@ def draw_ranking(ds, data, year, rows=10):
     mlabel = ds["fmt"](med)
     R((56 + 440 - 150, ys + 38, 56 + 440 + 8, ys + 90), 26, fill="white", outline=(176, 168, 176), width=4 * S)
     T((56 + 440 - 71, ys + 64), mlabel, f(25), dark, "mm")
-    T((58, ys + 104), "Median state (of 50 states + DC)", f(19), "#6B5A5E")
+    T((58, ys + 104), board["median_note"], f(19), "#6B5A5E")
 
     # illustration du thème, en bas à droite
     size = 330
     ic = decor.render(ds["key"], size * S)
     img.paste(ic, ((W - size - 20) * S, (H - size - 40) * S), ic)
-    T((58, H - 36), f"SOURCE: U.S. CENSUS BUREAU, AMERICAN COMMUNITY SURVEY 5-YEAR ESTIMATES ({year - 4}–{year}).", f(17), "#6B5A5E")
+    T((58, H - 36), board["source"], f(17), "#6B5A5E")
     return img.resize((W, H), Image.LANCZOS)
 
 
-def caption(ds, data, year):
-    geo = json.loads(GEO.read_text())
-    names = {k: v["name"] for k, v in geo.items()}
+def caption(ds, board):
+    data, names, entity = board["values"], board["names"], board["entity"]
     top = sorted(data.items(), key=lambda kv: -kv[1])
     (hf, hv), (lf, lv) = top[0], top[-1]
-    title = f"{ds['head'].capitalize()} {ds['pill'].lower()}"
-    text = (f"{ds['sub']}.\n\n🥇 Highest: {names[hf]} ({ds['fmt'](hv)})\n🔻 Lowest: {names[lf]} ({ds['fmt'](lv)})\n\n"
-            f"Where does your state land? Tell us in the comments 👇\n\n"
-            f"Source: U.S. Census Bureau, ACS 5-Year Estimates ({year - 4}–{year}).")
-    tags = ["USA", "Maps", "Data", "Census"] + ds["tags"].replace("#", "").split()
-    return {"title": title, "description": text, "hashtags": tags}
+    title = f"{ds['head'].capitalize()} {board['pill'].lower()}"
+    lines = [f"{ds['sub']}.", "", f"🥇 Highest: {names[hf]} ({ds['fmt'](hv)})", f"🔻 Lowest: {names[lf]} ({ds['fmt'](lv)})"]
+    hl = board["highlight"]
+    if hl:
+        rk = [k for k, _ in top].index(hl) + 1
+        lines.append(f"🇨🇳 China: #{rk} of {len(data)} ({ds['fmt'](data[hl])})")
+    lines += ["", "Where does your country land? Tell us in the comments 👇" if entity == "country"
+              else "Where does your state land? Tell us in the comments 👇", "", f"Source: {board['source_text']}"]
+    tags = ["Data", "Maps"] + board["tags"].split() + ds["tags"].replace("#", "").split()
+    return {"title": title, "description": "\n".join(lines), "hashtags": [t for t in tags if t]}
 
 
-def generate(day, out_dir, start=0):
-    """Crée l'image du jour (PNG + JPEG) et ses textes dans out_dir. Essaie le jeu de données suivant si besoin."""
+def generate(day, out_dir):
+    """Crée l'image du jour (PNG + JPEG) et ses textes dans out_dir. Essaie d'autres jeux de données, puis d'autres zones."""
     out_dir = Path(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
-    i, style = choose(day)
+    scope, ds0 = choose(day)
+    order = [(scope, ds0)]
+    cat = CATALOG if scope == "usa" else WB_CATALOG
+    order += [(scope, ds) for ds in cat if ds is not ds0]
+    order += [(sc, ds) for sc in enabled_scopes() if sc != scope for ds in (CATALOG if sc == "usa" else WB_CATALOG)[:3]]
     errors = []
-    for k in range(len(CATALOG)):
-        ds = CATALOG[(i + k) % len(CATALOG)]
+    for sc, ds in order:
         try:
-            year, data = fetch(ds)
+            board = fetch(ds, sc)
         except RuntimeError as e:
             errors.append(str(e))
             continue
-        img = draw_ranking(ds, data, year)
+        img = draw_ranking(ds, board)
         img.save(out_dir / "infographic.png")
         img.save(out_dir / "infographic.jpg", quality=93)
-        meta = caption(ds, data, year) | {"dataset": ds["key"], "style": style, "year": year}
+        meta = caption(ds, board) | {"dataset": ds["key"], "style": "ranking", "scope": sc, "year": board["year"]}
         (out_dir / "meta.json").write_text(json.dumps(meta, ensure_ascii=False, indent=1))
         return meta
     raise RuntimeError("aucun jeu de données utilisable : " + " | ".join(errors[:3]))
@@ -439,17 +614,22 @@ def generate(day, out_dir, start=0):
 
 def check():
     """Contrôle de bout en bout (à lancer sur le VPS) : chaque jeu de données, avec son haut et son bas."""
-    geo = json.loads(GEO.read_text())
-    names = {k: v["name"] for k, v in geo.items()}
     bad = 0
-    for ds in CATALOG:
+    jobs = [(ds, "usa") for ds in CATALOG] + [(ds, "world") for ds in WB_CATALOG]
+    for ds, sc in jobs:
         try:
-            year, data = fetch(ds)
-            t = sorted(data.items(), key=lambda kv: -kv[1])
-            print(f"OK   {ds['key']:11} {year}  haut {names[t[0][0]]} {ds['fmt'](t[0][1])} · bas {names[t[-1][0]]} {ds['fmt'](t[-1][1])}")
-        except RuntimeError as e:
+            b = fetch(ds, sc)
+            t = sorted(b["values"].items(), key=lambda kv: -kv[1])
+            nm = b["names"]
+            extra = ""
+            if sc == "world":
+                eu, am = fetch(ds, "europe"), fetch(ds, "americas")
+                rk = [k for k, _ in t].index("CHN") + 1
+                extra = f" · Chine #{rk} · Europe {len(eu['values'])} pays · Amériques {len(am['values'])} pays"
+            print(f"OK   {sc:5} {ds['key']:10} {b['year']}  haut {nm[t[0][0]]} {ds['fmt'](t[0][1])} · bas {nm[t[-1][0]]} {ds['fmt'](t[-1][1])}{extra}")
+        except (RuntimeError, ValueError) as e:
             bad += 1
-            print(f"ECHEC {ds['key']:10} {e}")
+            print(f"ECHEC {sc:5} {ds['key']:10} {e}")
     return bad
 
 

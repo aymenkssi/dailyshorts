@@ -102,13 +102,37 @@ def bubbles():
 <path d="M232 236 H340 M232 270 H312" stroke="#fff" stroke-width="12" stroke-linecap="round" transform="translate(20 -20)"/></g>''')
 
 
-ICONS = {"house": house, "car": car, "coins": coins, "cap": cap, "train": train, "laptop": laptop, "bike": bike,
+def heart():
+    return _wrap(f'''<path d="M200 345 C60 250 40 150 95 105 C140 70 185 90 200 130 C215 90 260 70 305 105 C360 150 340 250 200 345Z" fill="url(#r)"/>
+<path d="M110 150 C112 125 135 112 155 120" stroke="#fff" stroke-width="10" fill="none" stroke-linecap="round" opacity=".5"/>
+<path d="M60 215 H140 L165 170 L205 270 L235 205 H340" stroke="{CREAM}" stroke-width="12" fill="none" stroke-linecap="round" stroke-linejoin="round"/>''')
+
+
+def leaf():
+    return _wrap(f'''<path d="M200 350 C110 330 55 250 75 140 C85 85 120 55 165 45 C250 85 330 150 320 250 C315 305 265 345 200 350Z" fill="#4FA66A"/>
+<path d="M200 350 C200 270 215 190 258 118" stroke="#2F7A49" stroke-width="12" fill="none" stroke-linecap="round"/>
+<path d="M205 290 C165 280 135 245 120 205 M212 235 C180 225 160 195 150 165 M222 180 C250 175 275 155 290 130" stroke="#2F7A49" stroke-width="8" fill="none" stroke-linecap="round"/>
+<circle cx="300" cy="300" r="30" fill="{GOLD}"/>''')
+
+
+def globe():
+    return _wrap('''<circle cx="200" cy="200" r="150" fill="url(#b)"/>
+<path d="M125 120 C150 90 190 95 200 125 C210 150 180 165 160 160 C140 175 150 205 125 215 C100 200 100 150 125 120Z M235 150 C270 130 310 150 305 190 C300 225 265 220 255 250 C235 245 225 205 235 150Z M180 260 C205 250 235 275 225 310 C205 330 170 305 180 260Z" fill="#4FA66A"/>
+<ellipse cx="200" cy="200" rx="150" ry="55" fill="none" stroke="#fff" stroke-width="5" opacity=".6"/><ellipse cx="200" cy="200" rx="60" ry="150" fill="none" stroke="#fff" stroke-width="5" opacity=".6"/>
+<path d="M110 85 C150 55 250 55 290 85" stroke="#fff" stroke-width="10" fill="none" stroke-linecap="round" opacity=".6"/>''')
+
+
+ICONS = {"heart": heart, "leaf": leaf, "globe": globe, "house": house, "car": car, "coins": coins, "cap": cap, "train": train, "laptop": laptop, "bike": bike,
          "people": people, "medal": medal, "bubbles": bubbles}
 BY_DATASET = {"income": "coins", "pci": "coins", "gini": "coins", "poverty": "coins", "age": "people", "hhsize": "people",
               "married": "people", "native": "people", "pop": "people", "rent": "house", "homevalue": "house",
               "homeowners": "house", "year": "house", "alone": "house", "commute": "car", "drivealone": "car",
               "novehicle": "car", "wfh": "laptop", "internet": "laptop", "transit": "train", "bachelors": "cap",
-              "foreign": "bubbles", "spanish": "bubbles", "veterans": "medal", "bikewalk": "bike"}
+              "foreign": "bubbles", "spanish": "bubbles", "veterans": "medal", "bikewalk": "bike",
+              "gdp_pc": "coins", "gdp": "coins", "wpop": "people", "life": "heart", "unemp": "people", "infl": "coins",
+              "wnet": "laptop", "co2": "leaf", "wurban": "house", "educ": "cap", "health": "heart", "fert": "people",
+              "old": "people", "exports": "globe", "renew": "leaf", "infant": "heart", "mobile": "laptop", "forest": "leaf",
+              "growth": "coins", "military": "medal", "density": "people", "popgrow": "people"}
 
 
 def render(dataset_key, size):

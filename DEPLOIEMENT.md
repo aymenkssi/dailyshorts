@@ -407,18 +407,21 @@ Le modèle (~100 Mo) est téléchargé au premier passage dans le volume de cach
 + ~4 min de rendu en plus pour la vidéo longue. Réglages > Contenu > « Effet de profondeur » pour le couper. Modèle indisponible = zoom simple.
 Après `git pull` : `docker compose up -d --build shorts` (nouvelle dépendance : opencv).
 
-## Infographie quotidienne (États-Unis)
+## Infographie quotidienne (monde, avec accent Amériques / Europe / Chine)
 
-Chaque jour, une carte colorée ou un classement des États américains (50 États + DC), en anglais, avec la source
-en bas de l'image. Données : U.S. Census Bureau, American Community Survey 5 ans (API publique, **clé gratuite
-obligatoire** : https://api.census.gov/data/key_signup.html, à mettre dans `.env` : `CENSUS_API_KEY=...`). Aucune donnée n'est inventée : chaque
-jeu de données (25 au catalogue, `shorts/infographic.py`) est téléchargé, vérifié (51 États, valeurs plausibles)
-puis dessiné ; s'il est indisponible, le suivant est essayé. Carte et classement alternent d'un tour à l'autre.
+Chaque jour, un classement en anglais avec la source en bas de l'image. Les zones tournent dans un cycle fixe
+(États-Unis → Europe → Monde → Chine vs le monde → Amériques ; zones activables dans Réglages) :
+- **États-Unis** : U.S. Census Bureau, American Community Survey 5 ans (**clé gratuite obligatoire** :
+  https://api.census.gov/data/key_signup.html, dans `.env` : `CENSUS_API_KEY=...`), 25 jeux de données, 51 États.
+- **Europe / Monde / Amériques / Chine** : Banque mondiale, World Development Indicators (API publique, sans clé),
+  22 indicateurs, pays de plus d'1 million d'habitants. En mode « Chine », la Chine est toujours montrée avec son vrai rang.
+Aucune donnée n'est inventée : chaque jeu est téléchargé, vérifié (nombre de pays, valeurs plausibles) puis dessiné ;
+s'il est indisponible, un autre jeu, puis une autre zone, est essayé.
 
 1. Réglages > « Infographie quotidienne » : activer, choisir l'heure et les plateformes (Instagram, Facebook, TikTok).
    La plateforme doit aussi être active dans « Publication ».
 2. **Avant la première fois**, vérifier les données depuis le VPS :
-   `docker compose exec shorts python -m shorts.infographic --check` (une ligne par jeu de données, haut et bas).
+   `docker compose exec shorts python -m shorts.infographic --check` (une ligne par jeu de données, haut et bas, y compris le rang de la Chine).
 3. Le tableau de bord montre l'image du jour et un bouton « Créer et publier maintenant » / « Relancer la publication ».
 4. Un seul essai automatique par jour ; en cas d'échec, utiliser le bouton. Résultats : `output/infographic/<jour>/`.
 
