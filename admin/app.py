@@ -281,7 +281,7 @@ def video_action(day: str, action: str):
     if action == "delete":
         shutil.rmtree(store.day_dir(day), ignore_errors=True)
         return back("/videos", f"Journée {day} supprimée.")
-    if not is_today:
+    if not is_today and not (action.startswith("send_") and action[5:].removesuffix("_long") in store.PLATFORMS):
         return back(f"/videos/{day}", "Cette action n'est possible que pour la journée en cours.")
     if action == "approve" and all(st["videos"].values()):
         store.set_flag(day, "rejected", False)

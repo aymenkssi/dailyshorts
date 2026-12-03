@@ -181,19 +181,21 @@ def tick():
     day = now.date().isoformat()
     has = lambda name: store.has_flag(day, name)  # noqa: E731
 
-    # renvoi manuel du Short sur une plateforme (boutons de l'admin), même pour une journée déjà publiée
-    manual = [p for p in store.PLATFORMS if has(f"send_{p}")]
-    manual_long = [p for p in store.PLATFORMS if has(f"send_{p}_long")]
-    if (manual or manual_long) and store.day_dir(day).exists():
+    # renvoi manuel (boutons de l'admin), pour n'importe quelle journée encore sur le serveur
+    for d in dict.fromkeys([day] + list(store.list_days(90))):
+        manual = [p for p in store.PLATFORMS if store.has_flag(d, f"send_{p}")]
+        manual_long = [p for p in store.PLATFORMS if store.has_flag(d, f"send_{p}_long")]
+        if not (manual or manual_long) or not store.day_dir(d).exists():
+            continue
         if manual:
-            run_step(day, "envoi du Short (" + ", ".join(manual) + ")", ["--platforms", ",".join(manual), "--force"])
+            run_step(d, "envoi du Short (" + ", ".join(manual) + ")", ["--platforms", ",".join(manual), "--force"])
             for p in manual:
-                store.set_flag(day, f"send_{p}", False)
+                store.set_flag(d, f"send_{p}", False)
         if manual_long:
-            run_step(day, "envoi de la vidéo longue (" + ", ".join(manual_long) + ")",
+            run_step(d, "envoi de la vidéo longue (" + ", ".join(manual_long) + ")",
                      ["--platforms", ",".join(manual_long), "--kind", "long", "--force"])
             for p in manual_long:
-                store.set_flag(day, f"send_{p}_long", False)
+                store.set_flag(d, f"send_{p}_long", False)
         return True
 
     if infographic_step(s, now, day):

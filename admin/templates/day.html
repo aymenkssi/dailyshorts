@@ -9,7 +9,7 @@
     <div>{% if d.videos.long %}<video controls preload="metadata" src="/media/{{ d.day }}/long.mp4"></video><p class="hint">Vidéo longue</p>{% endif %}</div>
     <div>{% if d.videos.short %}<video controls preload="metadata" src="/media/{{ d.day }}/short.mp4"></video><p class="hint">Short d'accroche</p>{% endif %}</div>
   </div>{% else %}<p class="mute">Pas de vidéo créée pour cette journée.</p>{% endif %}
-  {% if is_today %}{{ m.day_actions(d, csrf, s.require_approval) }}{% endif %}
+  {{ m.day_actions(d, csrf, s.require_approval, is_today) }}
   {% if not is_today or d.flags.done %}<div class="actions">{{ m.post('/videos/' ~ d.day ~ '/delete', 'Supprimer les fichiers de cette journée', csrf, 'danger', 'Supprimer les fichiers du serveur ? Les vidéos déjà publiées restent en ligne.') }}</div>{% endif %}
 </div>
 {% if d.published %}<div class="card" style="margin-bottom:16px"><h2>Publications</h2><table>

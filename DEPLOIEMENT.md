@@ -407,6 +407,10 @@ Le modèle (~100 Mo) est téléchargé au premier passage dans le volume de cach
 + ~4 min de rendu en plus pour la vidéo longue. Réglages > Contenu > « Effet de profondeur » pour le couper. Modèle indisponible = zoom simple.
 Après `git pull` : `docker compose up -d --build shorts` (nouvelle dépendance : opencv).
 
+## Renvoyer une ancienne vidéo
+
+Page d'une journée (Vidéos > date) : boutons « Envoyer le Short » et « Envoyer la vidéo longue » par plateforme, valables aussi pour les jours passés (tant que les fichiers sont gardés : `KEEP_OUTPUT_DAYS`, 30 par défaut).
+
 ## Infographie quotidienne (monde, avec accent Amériques / Europe / Chine)
 
 Chaque jour, un classement en anglais avec la source en bas de l'image. Les zones tournent dans un cycle fixe
