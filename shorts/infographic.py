@@ -7,6 +7,7 @@ valeurs plausibles) puis dessinés. Les textes sont écrits d'avance dans le cat
     python -m shorts.infographic --check            # télécharge et affiche haut/bas de chaque jeu de données
     python -m shorts.infographic 2026-11-26 sortie/ # génère l'image du jour dans un dossier
 """
+import time
 import datetime as dt
 import json
 import os
@@ -141,7 +142,7 @@ WB_CATALOG = [
     _wb_cat("unemp", "SL.UEM.TOTL.ZS", "THE HIGHEST UNEMPLOYMENT", "Unemployment, % of the labor force", pct, (1, 20), "#jobs #unemployment"),
     _wb_cat("infl", "FP.CPI.TOTL.ZG", "THE HIGHEST INFLATION", "Consumer price inflation, annual %", pct, (-2, 30), "#inflation #prices"),
     _wb_cat("wnet", "IT.NET.USER.ZS", "THE MOST CONNECTED COUNTRIES", "Individuals using the internet, % of population", pct, (10, 100), "#internet #tech"),
-    _wb_cat("co2", "EN.ATM.CO2E.PC", "THE BIGGEST CO2 EMISSIONS PER PERSON", "CO2 emissions, metric tons per capita", lambda v: f"{v:.1f} t", (0.1, 30), "#climate #co2"),
+    _wb_cat("co2", "EN.GHG.CO2.PC.CE.AR5", "THE BIGGEST CO2 EMISSIONS PER PERSON", "CO2 emissions, metric tons per capita", lambda v: f"{v:.1f} t", (0.1, 30), "#climate #co2"),
     _wb_cat("wurban", "SP.URB.TOTL.IN.ZS", "THE MOST URBANIZED COUNTRIES", "Urban population, % of total", pct, (20, 100), "#cities #urban"),
     _wb_cat("educ", "SE.XPD.TOTL.GD.ZS", "THE BIGGEST SPENDERS ON EDUCATION", "Government spending on education, % of GDP", pct, (1, 10), "#education"),
     _wb_cat("health", "SH.XPD.CHEX.GD.ZS", "THE BIGGEST HEALTH SPENDING", "Health expenditure, % of GDP", pct, (2, 12), "#healthcare"),
@@ -221,9 +222,16 @@ def census_fetch(ds):
 
 
 def _get(url, params):
-    r = requests.get(url, params=params, timeout=90, headers={"User-Agent": "Mozilla/5.0 (compatible; dailyshorts/1.0)"})
-    r.raise_for_status()
-    return r.json()
+    err = None
+    for attempt in range(3):  # la Banque mondiale expire parfois : nouveaux essais
+        try:
+            r = requests.get(url, params=params, timeout=60, headers={"User-Agent": "Mozilla/5.0 (compatible; dailyshorts/1.0)"})
+            r.raise_for_status()
+            return r.json()
+        except requests.RequestException as e:
+            err = e
+            time.sleep(2 * (attempt + 1))
+    raise err
 
 
 def wb_countries():
