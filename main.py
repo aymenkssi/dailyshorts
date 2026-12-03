@@ -64,6 +64,18 @@ def plan_images(scripts, out):
     return {k: tuple(v) for k, v in plan["sizes"].items()}, refs
 
 
+def seed_intro(images_dir, size):
+    """Vidéos d'actualité : si state/news_intro.jpg existe, c'est la 1re image (recadrée au format de la vidéo)."""
+    src = ROOT / "state" / "news_intro.jpg"
+    dst = images_dir / "scene_000.jpg"
+    if not src.exists() or dst.exists():
+        return
+    from PIL import Image, ImageOps
+    images_dir.mkdir(parents=True, exist_ok=True)
+    ImageOps.fit(Image.open(src).convert("RGB"), tuple(size), Image.LANCZOS, centering=(0.5, 0.45)).save(dst, quality=95)
+    print(f"image d'ouverture fixe : {src.name}")
+
+
 def produce(kind, script, out, size=None, refs=None):
     """Voix, images et montage d'une vidéo ; renvoie le chemin du fichier final."""
     layout, default_size = FORMATS[kind]
@@ -88,6 +100,8 @@ def produce(kind, script, out, size=None, refs=None):
         prompts.append(script_writer.full_image_prompt(s, kind, recap=recap, script=script, refs=idx))
         plain.append(script_writer.full_image_prompt(s, kind, recap=recap, script=script))
         scene_refs.append([refs[n] for n in names])
+    if recap:
+        seed_intro(out / "images", size)
     # secours pour le Short si le quota d'images est épuisé : les images de la vidéo longue
     spare = sorted((out.parent / "long" / "images").glob("scene_*.jpg")) if kind == "short" and not recap else ()
     images = media_gen.generate_images(prompts, out / "images", size, spare=spare, refs=scene_refs, plain=plain)

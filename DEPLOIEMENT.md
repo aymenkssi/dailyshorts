@@ -407,6 +407,12 @@ Le modèle (~100 Mo) est téléchargé au premier passage dans le volume de cach
 + ~4 min de rendu en plus pour la vidéo longue. Réglages > Contenu > « Effet de profondeur » pour le couper. Modèle indisponible = zoom simple.
 Après `git pull` : `docker compose up -d --build shorts` (nouvelle dépendance : opencv).
 
+## Image d'ouverture fixe des vidéos d'actualité
+
+`docker compose exec shorts python set_intro.py 2026-12-03` fixe la 1re image du Short de ce jour comme ouverture de tous
+les Shorts d'actu et du récap du dimanche (long + Short). `set_intro.py --clear` revient aux images générées.
+L'image est gardée dans `state/news_intro.jpg`. Elle ne s'applique qu'aux vidéos créées ensuite.
+
 ## Renvoyer une ancienne vidéo
 
 Page d'une journée (Vidéos > date) : boutons « Envoyer le Short » et « Envoyer la vidéo longue » par plateforme, valables aussi pour les jours passés (tant que les fichiers sont gardés : `KEEP_OUTPUT_DAYS`, 30 par défaut).
