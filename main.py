@@ -110,7 +110,7 @@ def produce(kind, script, out, size=None, refs=None):
                              music_dir=ROOT / "assets" / "music",
                              music_volume=float(os.environ.get("MUSIC_VOLUME", 0.1)),
                              layout=layout, particles=on("PARTICLES") and not recap,
-                             parallax=on("PARALLAX"))
+                             parallax=on("PARALLAX"), title=script["title"] if on("TITLE_COVER") else None)
     print(f"[{kind}] vidéo : {final} ({editing.media_duration(final):.0f} s)")
     return final
 

@@ -366,8 +366,43 @@ def subscribe_button(L, out):
     return im.size
 
 
+def title_card(L, title, out):
+    """Couverture : titre en gros texte sur un voile sombre, en PNG plein cadre (visible dès la 1re image)."""
+    im = Image.new("RGBA", (L.w, L.h), (0, 0, 0, 0))
+    d = ImageDraw.Draw(im)
+    vertical = L.h > L.w
+    cy = int(L.h * (0.22 if vertical else 0.40))  # hors de la zone des sous-titres
+    band = int(L.h * (0.34 if vertical else 0.52))
+    for y in range(band):  # voile centré sur le titre, dégradé sur les bords
+        a = int(165 * (1 - abs(y - band / 2) / (band / 2)) ** 0.6)
+        d.line([(0, cy - band // 2 + y), (L.w, cy - band // 2 + y)], fill=(8, 6, 20, a))
+    size = int(L.w * (0.105 if vertical else 0.062))
+    maxw = L.w * 0.88
+    words, lines, cur = title.upper().split(), [], ""
+    while True:
+        f = ImageFont.truetype(str(FONT), size)
+        lines, cur = [], ""
+        for w in words:
+            t = (cur + " " + w).strip()
+            if d.textlength(t, font=f) <= maxw or not cur:
+                cur = t
+            else:
+                lines.append(cur)
+                cur = w
+        lines.append(cur)
+        if len(lines) <= (4 if vertical else 3) or size < 40:
+            break
+        size = int(size * 0.9)
+    lh = int(size * 1.18)
+    y0 = cy - lh * len(lines) // 2 + lh // 2
+    for k, ln in enumerate(lines):
+        d.text((L.w // 2, y0 + k * lh), ln, font=f, anchor="mm", fill=(255, 224, 80, 255) if k == 0 else "white",
+               stroke_width=max(5, size // 12), stroke_fill=(17, 17, 17, 255))
+    im.save(out)
+
+
 def assemble(scenes, images, animated, voice, words, out_dir, music_dir=None, music_volume=0.1, layout=SHORT,
-             particles=True, parallax=True):
+             particles=True, parallax=True, title=None):
     """animated : conservé pour compatibilité (plus utilisé) ; particles : poussière de lumière."""
     L = layout
     out_dir = Path(out_dir)
@@ -419,6 +454,13 @@ def assemble(scenes, images, animated, voice, words, out_dir, music_dir=None, mu
             fc += (f"[{nin}:v]format=rgba,fade=t=in:st={a:.2f}:d=0.4:alpha=1,fade=t=out:st={max(a, b - 0.4):.2f}:d=0.4:alpha=1[b{n}];"
                    f"[{last}][b{n}]overlay={bx}:{by}:enable='between(t,{a:.2f},{b:.2f})'[o{n}];")
             last, nin = f"o{n}", nin + 1
+    if title:  # titre en gros sur la 1re seconde : sert de couverture sur TikTok, YouTube, Instagram, Facebook
+        card = out_dir / "title.png"
+        title_card(L, title, card)
+        cmd += ["-loop", "1", "-framerate", str(FPS), "-t", "2", "-i", str(card)]
+        fc += (f"[{nin}:v]format=rgba,fade=t=out:st=1.0:d=0.4:alpha=1[tc];"
+               f"[{last}][tc]overlay=0:0:enable='lt(t,1.5)'[ot];")
+        last, nin = "ot", nin + 1
     fc += f"[{last}]format=yuv420p[v];"
     if music:
         fc += (f"[{music_idx}:a]volume={music_volume},afade=t=out:st={max(0, total - 2):.2f}:d=2[m];"
