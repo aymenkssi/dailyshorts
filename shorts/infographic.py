@@ -10,6 +10,7 @@ valeurs plausibles) puis dessinés. Les textes sont écrits d'avance dans le cat
 import time
 import datetime as dt
 import json
+import re
 import os
 import sys
 from pathlib import Path
@@ -524,6 +525,9 @@ def draw_ranking(ds, board, rows=10):
         lines = [f"{names[hf]} leads at {ds['fmt'](hv)}.", f"Lowest: {names[lf]} ({ds['fmt'](lv)})."]
         if ratio >= 1.3:
             lines.append(f"The top {entity} is {ratio:.1f}x the bottom one.")
+    ai = board.get("ai")
+    if ai:  # phrase rédigée par l'IA (nombres vérifiés) : remplace les lignes standard, le rang de la Chine reste
+        lines = lines[:1] + [ai["fact"]] if hl else [ai["fact"]]
     bx0, by0, bx1 = 720, 56, W - 40
     wrapped = [w for ln in lines for w in wrap(d, ln, f(21), (bx1 - bx0 - 40) * S)]
     bh = 62 + 28 * len(wrapped)
@@ -579,12 +583,70 @@ def draw_ranking(ds, board, rows=10):
     return img.resize((W, H), Image.LANCZOS)
 
 
+def _facts_text(ds, board):
+    """Les seuls faits que l'IA a le droit d'utiliser : tous calculés par le code."""
+    data, names = board["values"], board["names"]
+    top = sorted(data.items(), key=lambda kv: -kv[1])
+    (_, hv), (lf, lv) = top[0], top[-1]
+    fm = ds["fmt"]
+    out = [f"Topic: {ds['head']} ({ds['sub']}). Scope: {board['pill'].lower()}. Year: {board['year']}.",
+           f"Entities ranked: {len(data)} {board['plural']}.",
+           "Top 5: " + "; ".join(f"#{i + 1} {names[k]} {fm(v)}" for i, (k, v) in enumerate(top[:5])) + ".",
+           f"Lowest: {names[lf]} {fm(lv)}.",
+           f"Gap between highest and lowest: {fm(abs(hv - lv))}."]
+    if lv and hv / lv >= 1.3:
+        out.append(f"Highest is {hv / lv:.1f} times the lowest.")
+    hl = board["highlight"]
+    if hl and hl in data:
+        out.append(f"China ranks #{[k for k, _ in top].index(hl) + 1} of {len(data)} at {fm(data[hl])}.")
+    return "\n".join(out)
+
+
+def _numbers(text):
+    return {n.replace(",", "").rstrip(".") for n in re.findall(r"\d[\d,]*\.?\d*", text)}
+
+
+def ai_texts(ds, board):
+    """Accroche de la légende + phrase « Did you know? » rédigées par l'IA à partir des seuls faits calculés.
+    Tout nombre cité doit figurer dans ces faits ; sinon (ou en cas d'échec) None et le texte standard est gardé."""
+    if os.environ.get("INFO_AI", "true").lower() not in ("1", "true", "yes"):
+        return None
+    try:
+        from shorts import script_writer as sw
+        facts = _facts_text(ds, board)
+        system = ("You write punchy English captions for a daily data-ranking post on social media. "
+                  "Use ONLY the facts provided: never add outside knowledge, comparisons, causes or any number that is not in the facts. "
+                  'Reply with JSON only: {"hook": "...", "fact": "..."}. '
+                  "hook: one curious, scroll-stopping sentence, max 90 characters, may start with one fitting emoji. "
+                  "fact: one plain sentence for an on-image box, max 110 characters, no emoji.")
+        last = None
+        for ep in [e for e in sw._endpoints("write") for _ in range(2)]:  # 2 essais par source
+            try:
+                txt = re.sub(r"^```(?:json)?|```$", "", sw._chat(ep, system, facts, temperature=0.7, max_tokens=400).strip(), flags=re.M)
+                data = json.loads(txt[txt.find("{"):txt.rfind("}") + 1])
+                hook, fact = str(data["hook"]).strip(), str(data["fact"]).strip()
+                if not (10 <= len(hook) <= 110 and 10 <= len(fact) <= 130):
+                    raise ValueError("longueur")
+                extra = (_numbers(hook) | _numbers(fact)) - _numbers(facts)
+                if extra:
+                    raise ValueError(f"nombres hors faits : {sorted(extra)}")
+                return {"hook": hook, "fact": fact}
+            except Exception as e:  # noqa: BLE001
+                last = e
+                print(f"  texte IA infographie ({ep[0]}) : refusé ({str(e)[:120]})")
+        print(f"  texte IA infographie indisponible : {last}")
+    except Exception as e:  # noqa: BLE001
+        print(f"  texte IA infographie ignoré : {e}")
+    return None
+
+
 def caption(ds, board):
     data, names, entity = board["values"], board["names"], board["entity"]
     top = sorted(data.items(), key=lambda kv: -kv[1])
     (hf, hv), (lf, lv) = top[0], top[-1]
     title = f"{ds['head'].capitalize()} {board['pill'].lower()}"
-    lines = [f"{ds['sub']}.", "", f"🥇 Highest: {names[hf]} ({ds['fmt'](hv)})", f"🔻 Lowest: {names[lf]} ({ds['fmt'](lv)})"]
+    ai = board.get("ai")
+    lines = ([ai["hook"], ""] if ai else []) + [f"{ds['sub']}.", "", f"🥇 Highest: {names[hf]} ({ds['fmt'](hv)})", f"🔻 Lowest: {names[lf]} ({ds['fmt'](lv)})"]
     hl = board["highlight"]
     if hl:
         rk = [k for k, _ in top].index(hl) + 1
@@ -611,10 +673,12 @@ def generate(day, out_dir, shift=0):
         except RuntimeError as e:
             errors.append(str(e))
             continue
+        board["ai"] = ai_texts(ds, board)
         img = draw_ranking(ds, board)
         img.save(out_dir / "infographic.png")
         img.save(out_dir / "infographic.jpg", quality=93)
-        meta = caption(ds, board) | {"dataset": ds["key"], "style": "ranking", "scope": sc, "year": board["year"]}
+        meta = caption(ds, board) | {"dataset": ds["key"], "style": "ranking", "scope": sc, "year": board["year"],
+                                     "ai": bool(board["ai"])}
         (out_dir / "meta.json").write_text(json.dumps(meta, ensure_ascii=False, indent=1))
         return meta
     raise RuntimeError("aucun jeu de données utilisable : " + " | ".join(errors[:3]))

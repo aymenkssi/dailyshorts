@@ -34,6 +34,7 @@ SCHEMA = {
     "publish_at_facebook_short": ("PUBLISH_AT_FACEBOOK_SHORT", "", "timeopt"),
     "daily_infographic": ("DAILY_INFOGRAPHIC", False, "bool"),
     "infographic_at": ("INFOGRAPHIC_AT", "18:00", "time"),
+    "info_ai": ("INFO_AI", True, "bool"),
     "info_usa": ("INFO_USA", True, "bool"),
     "info_europe": ("INFO_EUROPE", True, "bool"),
     "info_world": ("INFO_WORLD", True, "bool"),

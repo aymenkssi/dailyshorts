@@ -71,6 +71,7 @@
 <div class="card"><h2>Infographie quotidienne (États-Unis)</h2>
   <label class="check"><input type="checkbox" name="daily_infographic" {{ 'checked' if s.daily_infographic }}> Publier chaque jour une carte ou un classement des États américains</label>
   <div class="row2"><div><label for="ia">Heure de publication</label><input id="ia" type="time" name="infographic_at" value="{{ s.infographic_at }}" required></div></div>
+  <label class="check"><input type="checkbox" name="info_ai" {{ 'checked' if s.info_ai }}> Accroche et phrase « Did you know? » rédigées par l'IA (à partir des seuls chiffres calculés, vérifiés)</label>
   <p class="hint" style="margin-bottom:4px">Zones traitées, en rotation (un jour sur chaque zone cochée) :</p>
   {% for k, n in [('usa','États-Unis (50 États + DC)'),('europe','Europe'),('world','Monde entier'),('china','Chine vs reste du monde'),('americas','Amériques')] %}
   <label class="check"><input type="checkbox" name="info_{{ k }}" {{ 'checked' if s['info_' ~ k] }}> {{ n }}</label>{% endfor %}

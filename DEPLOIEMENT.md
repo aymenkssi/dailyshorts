@@ -425,6 +425,7 @@ Chaque jour, un classement en anglais avec la source en bas de l'image. Les zone
   https://api.census.gov/data/key_signup.html, dans `.env` : `CENSUS_API_KEY=...`), 25 jeux de données, 51 États.
 - **Europe / Monde / Amériques / Chine** : Banque mondiale, World Development Indicators (API publique, sans clé),
   22 indicateurs, pays de plus d'1 million d'habitants. En mode « Chine », la Chine est toujours montrée avec son vrai rang.
+Une IA (Claude, sinon FreeLLMAPI) rédige l'accroche de la légende et la phrase « Did you know? » à partir des seuls chiffres calculés ; tout nombre cité absent de ces faits est refusé, et le texte standard prend alors le relais (case « rédigées par l'IA » dans Réglages).
 Aucune donnée n'est inventée : chaque jeu est téléchargé, vérifié (nombre de pays, valeurs plausibles) puis dessiné ;
 s'il est indisponible, un autre jeu, puis une autre zone, est essayé.
 
