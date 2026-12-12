@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% block title %}Boutique · {{ p.name }}{% endblock %}
+{% block body %}
+<nav class="subnav">
+  <a href="/boutique" class="{{ 'on' if active == 'boutique/dashboard' or active == 'boutique/day' }}">Vidéo du jour</a>
+  <a href="/boutique/produits" class="{{ 'on' if active in ('boutique/products', 'boutique/product') }}">Produits</a>
+  <a href="/boutique/personnage" class="{{ 'on' if active == 'boutique/persona' }}">Personnage</a>
+  <a href="/boutique/reglages" class="{{ 'on' if active == 'boutique/settings' }}">Réglages</a>
+  <a href="/boutique/journal" class="{{ 'on' if active == 'boutique/journal' }}">Journal</a>
+</nav>
+<h1>{{ p.name }} {% if p.status == 'file' %}<span class="pill">en file</span>{% else %}<span class="pill ok">vidéo le {{ p.used_on }}</span>{% endif %}</h1>
+<div class="grid">
+<div class="card"><h2>Fiche</h2>
+<form method="post" action="/boutique/produits/{{ p.id }}/modifier"><input type="hidden" name="csrf" value="{{ csrf }}">
+{% set f = p %}{% include "boutique/_product_fields.html" %}
+<div class="actions"><button class="primary">Enregistrer</button></div></form>
+<div class="actions" style="margin-top:24px">
+<form method="post" action="/boutique/produits/{{ p.id }}/supprimer" data-confirm="Supprimer ce produit et ses médias ?"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="danger">Supprimer le produit</button></form>
+{% if p.status != 'file' %}<form method="post" action="/boutique/produits/{{ p.id }}/remettre"><input type="hidden" name="csrf" value="{{ csrf }}"><button>Remettre dans la file</button></form>{% endif %}
+</div></div>
+<div class="card"><h2>Médias ({{ p.media|length }})</h2>
+{% if not p.media %}<p class="err">Aucun média : ce produit ne passera pas en vidéo tant qu'il n'a pas au moins une photo ou une vidéo.</p>{% endif %}
+<div class="media-grid">
+{% for name in p.media %}<figure>
+  {% if is_video(name) %}<video controls preload="metadata" src="/boutique/produits/{{ p.id }}/media/{{ name }}"></video>
+  {% else %}<img src="/boutique/produits/{{ p.id }}/media/{{ name }}" alt="{{ name }}">{% endif %}
+  <figcaption class="small">{{ name }}</figcaption>
+  <form method="post" action="/boutique/produits/{{ p.id }}/media/{{ name }}/supprimer" data-confirm="Supprimer ce média ?"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="mini danger">Supprimer</button></form>
+</figure>{% endfor %}
+</div>
+<form method="post" action="/boutique/produits/{{ p.id }}/media?csrf={{ csrf }}" enctype="multipart/form-data">
+<label for="files">Ajouter des photos ou vidéos</label>
+<input id="files" type="file" name="files" multiple accept="image/jpeg,image/png,image/webp,video/mp4,video/quicktime,video/webm">
+<div class="actions"><button>Envoyer</button></div></form>
+</div>
+</div>
+{% endblock %}

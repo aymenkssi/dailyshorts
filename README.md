@@ -39,3 +39,48 @@ docker compose exec shorts python main.py --date 2026-11-12   # reprendre un jou
 - **Exactitude** : même avec `fusion`, des erreurs restent possibles ; les textes sont dans `output/<date>/scripts.json`.
 - **FreeLLMAPI** : projet tiers prévu pour un usage personnel ; les conditions de chaque fournisseur s'appliquent. Son tableau de bord est publié sur un sous-domaine, accessible seulement après connexion à l'admin, puis avec son propre mot de passe.
 - **Personnaliser** : style visuel → `STYLE` dans `shorts/script_writer.py` ; sous-titres → haut de `shorts/editing.py` ; voix → `KOKORO_VOICE` ; modèles → `.env`.
+
+## Boutique : une vidéo produit par jour (TikTok Shop)
+
+Module `boutique/`, onglet **Boutique** de l'admin, conteneur `boutique` (même image, son propre planificateur :
+une vidéo produit ne retarde jamais les vidéos d'histoire).
+
+Chaque jour, il prend le prochain produit de la file (une fiche + **tes** photos et vidéos de l'échantillon reçu),
+écrit un script en français, fait parler un personnage virtuel et monte une vidéo verticale de ~30 s, puis l'envoie
+**en brouillon** dans la boîte TikTok du **compte de la boutique** (jeton à part de celui de la chaîne).
+Tu ajoutes le lien produit TikTok Shop dans l'appli et tu publies : l'API de TikTok ne permet pas de l'ajouter.
+
+| Étape | Réutilise | Ajout de la boutique |
+|---|---|---|
+| Script | `shorts/script_writer.py` (Claude, puis FreeLLMAPI, puis Cloudflare) | écrit uniquement à partir de la fiche, relu, puis contrôlé par du code |
+| Voix | Kokoro | voix française `ff_siwis`, minutage des mots estimé (Kokoro ne le donne qu'en anglais) |
+| Images du personnage | `shorts/media_gen.py` (Cloudflare FLUX.2) | même portrait de référence chaque jour = même visage ; le produit n'est jamais dessiné |
+| Montage | `shorts/editing.py` (sous-titres, zoom/pan, parallaxe) | tes photos/vidéos posées entières sur fond flou, mention permanente, bandeau final |
+| Envoi | `publish/platforms.py` (TikTok) | brouillon uniquement, compte de la boutique |
+
+Règles vérifiées par le code (`boutique/script.py`), pas seulement demandées à l'IA :
+
+- **« Image virtuelle · Collaboration commerciale »** incrusté pendant toute la vidéo et ajouté à la légende
+  (« Image virtuelle » est obligatoire en France pour un personnage généré par IA, loi du 9 juin 2023 ; la mention
+  garde ce début même si elle est modifiée dans les réglages) ;
+- **pas de faux témoignage** : « je l'utilise », « j'ai testé », « depuis que j'ai… », « ma peau », « chez moi »… →
+  script refusé et redemandé ;
+- **rien d'autre que la fiche** : « garanti », « miracle », « 100 % », « stock limité », « dépêche-toi »… refusés
+  sauf s'ils sont écrits dans la fiche ; pas de prix si la fiche n'en donne pas.
+
+Dans l'appli TikTok, à chaque publication : « Divulgation du contenu commercial » et l'étiquette
+« Contenu généré par l'IA » (rappelé sous la vidéo dans l'admin).
+
+```bash
+docker compose logs -f boutique                                      # suivre la boutique
+docker compose exec boutique python -m boutique.main --persona       # créer le portrait du personnage
+docker compose exec boutique python -m boutique.main --no-publish    # créer la vidéo produit du jour
+pip install -r requirements-dev.txt && python -m pytest -q tests     # tests de la boutique (sans IA, ffmpeg requis)
+```
+
+Fichiers : `state/boutique/` (produits et médias, personnage, réglages, jeton TikTok), `output/boutique/<jour>/`.
+Coût : ~1 000 neurons Cloudflare par vidéo produit, pris sur le même quota gratuit que la chaîne.
+
+Plus tard, un avatar qui parle vraiment (HeyGen ou modèle open source sur GPU) : dans `persona_images()`
+(`boutique/main.py`), remplacer l'image d'un plan « persona » par une vidéo `.mp4` de même durée suffit,
+le montage sait déjà lire des vidéos.

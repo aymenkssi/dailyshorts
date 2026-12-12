@@ -58,6 +58,29 @@ services:
     networks:
       - internal
 
+  # Boutique : une vidéo produit par jour (TikTok Shop), présentée par un personnage virtuel.
+  # Même image que "shorts" (cache de construction), son propre planificateur : une vidéo produit ne
+  # retarde jamais les vidéos d'histoire. Réglages dans l'admin, onglet Boutique.
+  boutique:
+    build: .
+    container_name: dailyshorts-boutique
+    restart: always
+    command: ["python", "-m", "boutique.scheduler"]
+    env_file:
+      - ./.env
+    environment:
+      LLM_BASE_URL: http://freellmapi:3001/v1
+    volumes:
+      - ./state:/app/state
+      - ./output:/app/output
+      - ./assets/music:/app/assets/music:ro
+      - kokoro_cache:/app/cache
+    depends_on:
+      freellmapi:
+        condition: service_healthy
+    networks:
+      - internal
+
   # Interface d'administration : réglages, sujets, validation, historique, statistiques
   admin:
     build:

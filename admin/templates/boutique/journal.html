@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block title %}Boutique · Journal{% endblock %}
+{% block body %}
+<nav class="subnav">
+  <a href="/boutique" class="{{ 'on' if active == 'boutique/dashboard' or active == 'boutique/day' }}">Vidéo du jour</a>
+  <a href="/boutique/produits" class="{{ 'on' if active in ('boutique/products', 'boutique/product') }}">Produits</a>
+  <a href="/boutique/personnage" class="{{ 'on' if active == 'boutique/persona' }}">Personnage</a>
+  <a href="/boutique/reglages" class="{{ 'on' if active == 'boutique/settings' }}">Réglages</a>
+  <a href="/boutique/journal" class="{{ 'on' if active == 'boutique/journal' }}">Journal</a>
+</nav>
+<h1>Journal</h1>
+<pre class="log">{% for l in log %}{{ l }}
+{% else %}Aucune activité enregistrée.{% endfor %}</pre>
+{% endblock %}

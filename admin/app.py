@@ -103,8 +103,13 @@ async def guard(request: Request, call_next):
     if not public and not valid_session(request.cookies.get(COOKIE)):
         return RedirectResponse(f"/login?next={quote(path)}", status_code=303)
     if not public and request.method == "POST":
-        # on lit le corps brut (rejouable pour la suite), pas request.form() qui le consommerait
-        sent = parse_qs((await request.body()).decode("utf-8", "replace")).get("csrf", [""])[0]
+        if request.headers.get("content-type", "").startswith("multipart/"):
+            # envoi de fichiers (Boutique > Produits) : le jeton est dans l'adresse du formulaire,
+            # le corps pouvant peser des centaines de Mo
+            sent = request.query_params.get("csrf", "")
+        else:
+            # on lit le corps brut (rejouable pour la suite), pas request.form() qui le consommerait
+            sent = parse_qs((await request.body()).decode("utf-8", "replace")).get("csrf", [""])[0]
         if not hmac.compare_digest(sent, csrf_token(request)):
             return Response("Requête refusée (jeton de formulaire invalide)", status_code=403)
     response = await call_next(request)
@@ -430,17 +435,30 @@ def accounts_page(request: Request):
                 tt_scopes=TT_SCOPES.split(","), tt_redirect=tiktok_redirect_uri())
 
 
+TT_TARGET_COOKIE = "ds_tt_target"
+
+
+def tiktok_token_file(target):
+    """Jeton de la chaîne (state/tiktok_token.json) ou du compte de la boutique (state/boutique/tiktok_token.json)."""
+    from boutique import store as bstore
+    return bstore.STATE / "tiktok_token.json" if target == "boutique" else TT_TOKEN
+
+
 @app.get("/tiktok/connect")
-def tiktok_connect():
-    """Étape 1 : envoie vers l'écran d'autorisation de TikTok (Login Kit)."""
+def tiktok_connect(target: str = ""):
+    """Étape 1 : envoie vers l'écran d'autorisation de TikTok (Login Kit).
+    target=boutique : connecte le compte TikTok de la boutique (jeton à part)."""
+    target = "boutique" if target == "boutique" else ""
+    home = "/boutique/reglages" if target else "/comptes"
     key = os.environ.get("TIKTOK_CLIENT_KEY", "")
     if not key or key == "...":
-        return back("/comptes", "TIKTOK_CLIENT_KEY manque dans .env.")
+        return back(home, "TIKTOK_CLIENT_KEY manque dans .env.")
     state = secrets.token_urlsafe(24)
     resp = RedirectResponse(TT_AUTH + "?" + urlencode({
         "client_key": key, "scope": TT_SCOPES, "response_type": "code",
         "redirect_uri": tiktok_redirect_uri(), "state": state}), status_code=303)
     resp.set_cookie(TT_STATE_COOKIE, state, max_age=600, httponly=True, secure=SECURE_COOKIE, samesite="lax", path="/tiktok")
+    resp.set_cookie(TT_TARGET_COOKIE, target, max_age=600, httponly=True, secure=SECURE_COOKIE, samesite="lax", path="/tiktok")
     return resp
 
 
@@ -448,23 +466,26 @@ def tiktok_connect():
 def tiktok_callback(request: Request, code: str = "", state: str = "", error: str = "", error_description: str = ""):
     """Étape 2 : TikTok revient ici avec un code, échangé contre le jeton (enregistré dans state/)."""
     expected = request.cookies.get(TT_STATE_COOKIE, "")
+    target = "boutique" if request.cookies.get(TT_TARGET_COOKIE, "") == "boutique" else ""
+    home = "/boutique/reglages" if target else "/comptes"
     if error:
-        return back("/comptes", f"Connexion TikTok annulée : {error_description or error}")
+        return back(home, f"Connexion TikTok annulée : {error_description or error}")
     if not code or not expected or not hmac.compare_digest(state, expected):
-        return back("/comptes", "Connexion TikTok refusée : lien expiré ou invalide, recommence.")
+        return back(home, "Connexion TikTok refusée : lien expiré ou invalide, recommence.")
     r = requests.post(f"{TT_API}/oauth/token/", timeout=60, headers={"Content-Type": "application/x-www-form-urlencoded"},
                       data={"client_key": os.environ["TIKTOK_CLIENT_KEY"],
                             "client_secret": os.environ.get("TIKTOK_CLIENT_SECRET", ""), "code": code,
                             "grant_type": "authorization_code", "redirect_uri": tiktok_redirect_uri()})
     d = r.json() if r.headers.get("content-type", "").startswith("application/json") else {}
     if not r.ok or "access_token" not in d:
-        return back("/comptes", f"Échec de l'échange du code TikTok : {d.get('error_description') or r.text[:200]}")
+        return back(home, f"Échec de l'échange du code TikTok : {d.get('error_description') or r.text[:200]}")
     tok = {"access_token": d["access_token"], "refresh_token": d["refresh_token"],
            "expires_at": time.time() + d["expires_in"], "open_id": d.get("open_id"), "scope": d.get("scope", "")}
-    store._write(TT_TOKEN, tok)
+    store._write(tiktok_token_file(target), tok)
     stats._cache.clear()
-    resp = back("/comptes", "Compte TikTok connecté.")
+    resp = back(home, "Compte TikTok de la boutique connecté." if target else "Compte TikTok connecté.")
     resp.delete_cookie(TT_STATE_COOKIE, path="/tiktok")
+    resp.delete_cookie(TT_TARGET_COOKIE, path="/tiktok")
     return resp
 
 
@@ -489,6 +510,12 @@ def tiktok_disconnect():
 @app.get("/journal", response_class=HTMLResponse)
 def journal(request: Request):
     return page(request, "journal", log=log_tail(400))
+
+
+# Pages « Boutique » (vidéos produit TikTok Shop) : avant la route attrape-tout ci-dessous
+from admin.boutique import router as boutique_router  # noqa: E402
+
+app.include_router(boutique_router)
 
 
 # Déclarée en dernier : cette route attrape tout chemin à un seul segment

@@ -1,0 +1,16 @@
+<label for="name">Nom du produit *</label>
+<input id="name" type="text" name="name" value="{{ f.name }}" required maxlength="120">
+<div class="row2">
+  <div><label for="price">Prix</label><input id="price" type="text" name="price" value="{{ f.price }}" maxlength="40" placeholder="ex. 19,99 €">
+  <p class="hint">Vide = aucun prix ne sera cité.</p></div>
+  <div><label for="audience">Public visé</label><input id="audience" type="text" name="audience" value="{{ f.audience }}" maxlength="300" placeholder="ex. parents pressés, étudiants…"></div>
+</div>
+<label for="facts">Caractéristiques et usage *</label>
+<textarea id="facts" name="facts" rows="6" required maxlength="3000" placeholder="Ce que c'est, à quoi ça sert, comment ça marche, dimensions, matière, contenu de la boîte… Recopie la fiche du vendeur.">{{ f.facts }}</textarea>
+<p class="hint">C'est la seule source de la vidéo : rien d'autre ne sera affirmé. Les promesses (« garanti », « miracle »…) et l'urgence (« stock limité »…) sont refusées sauf si elles sont écrites ici.</p>
+<label for="angle">Angle de la vidéo (facultatif)</label>
+<input id="angle" type="text" name="angle" value="{{ f.angle }}" maxlength="300" placeholder="ex. le gadget qui évite de perdre ses clés">
+<div class="row2">
+  <div><label for="link">Lien vendeur (pour toi)</label><input id="link" type="text" name="link" value="{{ f.link }}" maxlength="500"></div>
+  <div><label for="notes">Notes (commission, échantillon reçu le…)</label><input id="notes" type="text" name="notes" value="{{ f.notes }}" maxlength="1000"></div>
+</div>
