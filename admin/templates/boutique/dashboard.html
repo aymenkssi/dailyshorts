@@ -1,0 +1,46 @@
+{% extends "base.html" %}{% import "boutique/_macros.html" as m %}
+{% block title %}Boutique · Tableau de bord{% endblock %}
+{% block body %}
+<nav class="subnav">
+  <a href="/boutique" class="{{ 'on' if active == 'boutique/dashboard' or active == 'boutique/day' }}">Vidéo du jour</a>
+  <a href="/boutique/produits" class="{{ 'on' if active in ('boutique/products', 'boutique/product') }}">Produits</a>
+  <a href="/boutique/personnage" class="{{ 'on' if active == 'boutique/persona' }}">Personnage</a>
+  <a href="/boutique/reglages" class="{{ 'on' if active == 'boutique/settings' }}">Réglages</a>
+  <a href="/boutique/journal" class="{{ 'on' if active == 'boutique/journal' }}">Journal</a>
+</nav>
+<h1>Boutique <span class="mute small">· vidéo produit du jour, présentée par le personnage virtuel</span></h1>
+{% if bs.publish_tiktok and not tt_connected %}<div class="flash">L'envoi TikTok est activé mais le compte de la boutique n'est pas connecté : <a href="/boutique/reglages">connecte-le</a>.</div>{% endif %}
+{% if not has_ref %}<div class="flash">Le personnage n'a pas encore de portrait de référence : <a href="/boutique/personnage">crée-le</a> pour garder le même visage dans toutes les vidéos.</div>{% endif %}
+<div class="card" style="margin-bottom:16px">
+  <h2>Aujourd'hui — {{ d.day }} {{ m.state(d.state) }}</h2>
+  {% if d.state == 'aucun produit' %}<p>Aucun produit prêt : <a href="/boutique/produits">ajoute un produit avec au moins une photo ou une vidéo</a>, puis clique sur « Créer la vidéo maintenant ».</p>
+  {% elif not d.video and d.state == 'à créer' %}<p class="mute">Création prévue à {{ bs.generate_at }}{% if ready %} avec « {{ ready.name }} »{% else %} — mais la file est vide{% endif %}.</p>{% endif %}
+  {% if d.video and bs.require_approval and not d.flags.approved and not d.flags.done and not d.flags.rejected %}<p><b>En attente de ta validation</b> : rien ne part tant que tu n'approuves pas.</p>{% endif %}
+  {{ m.day_block(d, csrf, settings) }}
+</div>
+<div class="grid">
+  <div class="card"><h2>Programmation</h2>
+    <div class="kpis">
+      <div class="kpi"><span>Création</span><b>{{ bs.generate_at }}</b></div>
+      <div class="kpi"><span>Brouillon TikTok</span><b>{{ bs.publish_at if bs.publish_tiktok else 'coupé' }}</b></div>
+      <div class="kpi"><span>Validation</span><b>{{ 'exigée' if bs.require_approval else 'non' }}</b></div>
+    </div>
+    <p class="small mute">Heure de Paris. <a href="/boutique/reglages">Modifier</a></p>
+  </div>
+  <div class="card"><h2>Prochains produits</h2>
+    {% if queue %}<ol style="margin:0;padding-left:20px">{% for p in queue %}<li><a href="/boutique/produits/{{ p.id }}">{{ p.name }}</a>{% if not p.media %} <span class="pill warn">sans média</span>{% endif %}</li>{% endfor %}</ol>
+    {% else %}<p class="mute">File vide.</p>{% endif %}
+    <p class="small"><a href="/boutique/produits">Gérer les produits</a></p>
+  </div>
+</div>
+<div class="card" style="margin-top:16px"><h2>Derniers jours</h2>
+  {% if recent %}<div class="scroll"><table><tr><th>Date</th><th>Produit</th><th>État</th></tr>
+  {% for r in recent %}<tr><td><a href="/boutique/videos/{{ r.day }}">{{ r.day }}</a></td><td>{{ r.product or '—' }}</td><td>{{ m.state(r.state) }}</td></tr>{% endfor %}
+  </table></div>{% else %}<p class="mute">Aucune vidéo pour l'instant.</p>{% endif %}
+</div>
+<div class="card" style="margin-top:16px"><h2>Activité récente</h2>
+  <pre class="log">{% for l in log %}{{ l }}
+{% else %}Aucune activité enregistrée.{% endfor %}</pre>
+  <p class="small"><a href="/boutique/journal">Journal complet</a></p>
+</div>
+{% endblock %}

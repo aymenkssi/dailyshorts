@@ -1,0 +1,11 @@
+# tests (python -m pytest) : pas besoin de Kokoro ni de torch, l'IA est simulée
+requests>=2.31
+Pillow>=10.0
+python-dotenv>=1.0
+numpy
+soundfile
+fastapi>=0.115
+jinja2>=3.1
+python-multipart>=0.0.9
+httpx
+pytest

@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block title %}Boutique · Personnage{% endblock %}
+{% block body %}
+<nav class="subnav">
+  <a href="/boutique" class="{{ 'on' if active == 'boutique/dashboard' or active == 'boutique/day' }}">Vidéo du jour</a>
+  <a href="/boutique/produits" class="{{ 'on' if active in ('boutique/products', 'boutique/product') }}">Produits</a>
+  <a href="/boutique/personnage" class="{{ 'on' if active == 'boutique/persona' }}">Personnage</a>
+  <a href="/boutique/reglages" class="{{ 'on' if active == 'boutique/settings' }}">Réglages</a>
+  <a href="/boutique/journal" class="{{ 'on' if active == 'boutique/journal' }}">Journal</a>
+</nav>
+<h1>Personnage virtuel</h1>
+<div class="grid">
+<div class="card"><h2>Portrait de référence</h2>
+{% if has_ref %}<img src="/boutique/personnage/portrait.jpg?v={{ stamp }}" alt="Portrait du personnage" style="width:100%;max-width:360px;border-radius:12px">
+<p class="hint">Ce visage est envoyé avec chaque image pour que le personnage reste le même d'une vidéo à l'autre.</p>
+{% else %}<p class="mute">Pas encore de portrait. Il sera créé à la première vidéo, ou tout de suite avec le bouton ci-dessous (Cloudflare requis).</p>{% endif %}
+{% if pending %}<p><b>Nouveau portrait en cours…</b> recharge la page dans une minute.</p>{% endif %}
+<form method="post" action="/boutique/personnage/portrait" data-confirm="Créer un nouveau visage ? Les prochaines vidéos utiliseront ce nouveau visage."><input type="hidden" name="csrf" value="{{ csrf }}">
+<div class="actions"><button>{{ 'Nouveau portrait' if has_ref else 'Créer le portrait' }}</button></div></form>
+</div>
+<div class="card"><h2>Fiche</h2>
+<form method="post" action="/boutique/personnage"><input type="hidden" name="csrf" value="{{ csrf }}">
+<label for="name">Prénom</label><input id="name" type="text" name="name" value="{{ p.name }}" maxlength="40">
+<label for="look">Apparence (en anglais, pour le générateur d'images)</label>
+<textarea id="look" name="look" rows="4" maxlength="600">{{ p.look }}</textarea>
+<p class="hint">Âge, visage, cheveux, vêtements et leurs couleurs. Ne décris jamais une personne réelle.</p>
+<label for="place">Décor (en anglais)</label><input id="place" type="text" name="place" value="{{ p.place }}" maxlength="300">
+<label for="style">Style d'image</label>
+<select id="style" name="style">{% for k, v in styles.items() %}<option value="{{ k }}"{{ ' selected' if p.style == k }}>{{ v }}</option>{% endfor %}</select>
+<p class="hint">Le style 3D ou illustration montre d'emblée que le personnage est virtuel. La mention « Image virtuelle » est de toute façon affichée sur toute la vidéo.</p>
+<label for="tone">Ton (en français)</label><input id="tone" type="text" name="tone" value="{{ p.tone }}" maxlength="300">
+<div class="actions"><button class="primary">Enregistrer</button></div>
+</form></div>
+</div>
+{% endblock %}

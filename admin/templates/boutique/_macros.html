@@ -1,0 +1,46 @@
+{% macro state(st) -%}
+{%- set cls = {'envoyée':'ok','approuvée':'ok','prête':'warn','en cours':'','à créer':'','aucun produit':'warn','refusée':'bad','échec':'bad','création échouée':'bad'}[st] -%}
+<span class="pill {{ cls }}">{{ st }}</span>
+{%- endmacro %}
+
+{% macro post(action, label, csrf, cls='', confirm='') -%}
+<form method="post" action="{{ action }}"{% if confirm %} data-confirm="{{ confirm }}"{% endif %}>
+<input type="hidden" name="csrf" value="{{ csrf }}"><button class="{{ cls }}">{{ label }}</button></form>
+{%- endmacro %}
+
+{% macro day_block(d, csrf, settings) -%}
+{% if d.video %}
+<div class="players shop">
+  <div><video controls preload="metadata" src="/boutique/media/{{ d.day }}.mp4"></video></div>
+  <div>
+    <p><b>{{ d.product }}</b><br><span class="mute small">Présenté par {{ d.script.persona }} · {{ d.script.scenes|length }} plans</span></p>
+    <label for="cap-{{ d.day }}">Légende à coller dans TikTok</label>
+    <textarea id="cap-{{ d.day }}" rows="7" readonly>{{ d.script.caption_full }}</textarea>
+    <div class="actions" style="margin-top:6px"><button type="button" class="mini" data-copy="cap-{{ d.day }}">Copier la légende</button>
+      <a class="btn mini" href="/boutique/media/{{ d.day }}.mp4" download>Télécharger la vidéo</a></div>
+  </div>
+</div>
+{% for k, v in d.published.items() %}<p class="small"><span class="pill {{ 'ok' if v.startswith('OK') else 'bad' }}">{{ k }}</span> {{ v[:200] }}</p>{% endfor %}
+{% if d.flags.done %}
+<div class="card" style="margin-top:12px;background:var(--bg)"><b>À finir dans l'appli TikTok (1 minute) :</b>
+<ol class="small" style="margin:6px 0 0;padding-left:20px">
+<li>Ouvre la notification / la boîte de réception et édite le brouillon.</li>
+<li>Colle la légende ci-dessus.</li>
+<li>« Ajouter un lien » → Produits → choisis ce produit dans ta vitrine affiliée.</li>
+<li>Plus d'options → active « Divulgation du contenu commercial » et l'étiquette « Contenu généré par l'IA ».</li>
+<li>Publie.</li></ol></div>{% endif %}
+{% endif %}
+<div class="actions">
+{% if d.flags.running %}<span class="mute">Création ou envoi en cours…</span>
+{% else %}
+  {% if d.video and not d.flags.done %}
+    {% if bs.require_approval and not d.flags.approved and not d.flags.rejected %}{{ post('/boutique/videos/' ~ d.day ~ '/approve', 'Approuver', csrf, 'primary') }}{% endif %}
+    {% if bs.publish_tiktok %}{{ post('/boutique/videos/' ~ d.day ~ '/publish_now', 'Envoyer en brouillon TikTok maintenant', csrf, '', 'Envoyer la vidéo dans ta boîte de réception TikTok maintenant ?') }}{% endif %}
+    {% if not d.flags.rejected %}{{ post('/boutique/videos/' ~ d.day ~ '/reject', 'Refuser', csrf, 'danger', 'Ne rien envoyer aujourd’hui ?') }}{% endif %}
+    {{ post('/boutique/videos/' ~ d.day ~ '/redo', 'Refaire la vidéo', csrf, '', 'Supprimer cette vidéo et en créer une nouvelle avec le même produit ?') }}
+  {% elif not d.video %}
+    {{ post('/boutique/videos/' ~ d.day ~ '/generate_now', 'Créer la vidéo maintenant', csrf, 'primary') }}
+  {% endif %}
+{% endif %}
+</div>
+{%- endmacro %}

@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+{% block title %}Boutique · Réglages{% endblock %}
+{% block body %}
+<nav class="subnav">
+  <a href="/boutique" class="{{ 'on' if active == 'boutique/dashboard' or active == 'boutique/day' }}">Vidéo du jour</a>
+  <a href="/boutique/produits" class="{{ 'on' if active in ('boutique/products', 'boutique/product') }}">Produits</a>
+  <a href="/boutique/personnage" class="{{ 'on' if active == 'boutique/persona' }}">Personnage</a>
+  <a href="/boutique/reglages" class="{{ 'on' if active == 'boutique/settings' }}">Réglages</a>
+  <a href="/boutique/journal" class="{{ 'on' if active == 'boutique/journal' }}">Journal</a>
+</nav>
+<h1>Réglages</h1>
+<form method="post" action="/boutique/reglages"><input type="hidden" name="csrf" value="{{ csrf }}">
+<div class="grid">
+<div class="card"><h2>Programmation</h2>
+  <div class="row2">
+    <div><label for="generate_at">Création de la vidéo</label><input id="generate_at" type="time" name="generate_at" value="{{ s.generate_at }}"></div>
+    <div><label for="publish_at">Envoi du brouillon TikTok</label><input id="publish_at" type="time" name="publish_at" value="{{ s.publish_at }}"></div>
+  </div>
+  <p class="hint">Heure de Paris.</p>
+  <label class="check"><input type="checkbox" name="require_approval"{{ ' checked' if s.require_approval }}> Exiger ma validation avant l'envoi</label>
+  <label class="check"><input type="checkbox" name="publish_tiktok"{{ ' checked' if s.publish_tiktok }}> Envoyer en brouillon dans ma boîte TikTok</label>
+  <p class="hint">Le lien produit TikTok Shop ne peut pas être ajouté par l'API : tu finis la publication depuis l'appli.</p>
+</div>
+<div class="card"><h2>Vidéo</h2>
+  <div class="row2">
+    <div><label for="video_seconds">Durée (secondes)</label><input id="video_seconds" type="number" name="video_seconds" min="15" max="60" value="{{ s.video_seconds }}"></div>
+    <div><label for="music_volume">Volume de la musique</label><input id="music_volume" type="number" step="0.01" min="0" max="1" name="music_volume" value="{{ s.music_volume }}"></div>
+  </div>
+  <label for="disclosure">Mention affichée pendant toute la vidéo</label>
+  <input id="disclosure" type="text" name="disclosure" value="{{ s.disclosure }}" maxlength="120">
+  <p class="hint">« Image virtuelle » est obligatoire en France pour un personnage généré par IA, et toujours gardée en tête. « Collaboration commerciale » (ou « Publicité ») l'est aussi dès qu'il y a un lien d'affiliation.</p>
+  <label for="cta_text">Bandeau du dernier plan (vide = aucun)</label>
+  <input id="cta_text" type="text" name="cta_text" value="{{ s.cta_text }}" maxlength="120">
+  <label class="check"><input type="checkbox" name="parallax"{{ ' checked' if s.parallax }}> Effet de profondeur sur les images du personnage</label>
+</div>
+<div class="card"><h2>Voix et texte</h2>
+  <div class="row2">
+    <div><label for="kokoro_voice">Voix</label><select id="kokoro_voice" name="kokoro_voice">{% for v in voices %}<option value="{{ v }}"{{ ' selected' if s.kokoro_voice == v }}>{{ v }}{{ ' (française)' if v == 'ff_siwis' else ' (anglaise)' }}</option>{% endfor %}</select></div>
+    <div><label for="kokoro_speed">Vitesse</label><input id="kokoro_speed" type="number" step="0.05" min="0.7" max="1.4" name="kokoro_speed" value="{{ s.kokoro_speed }}"></div>
+  </div>
+  <p class="hint">Les scripts sont en français : garde ff_siwis, sauf si tu changes aussi la langue.</p>
+  <label class="check"><input type="checkbox" name="use_claude"{{ ' checked' if s.use_claude }}> Écrire les scripts avec Claude (abonnement), sinon FreeLLMAPI</label>
+  <label for="claude_model">Modèle Claude</label>
+  <select id="claude_model" name="claude_model">{% for v in ('sonnet', 'opus') %}<option{{ ' selected' if s.claude_model == v }}>{{ v }}</option>{% endfor %}</select>
+</div>
+</div>
+<div class="actions"><button class="primary">Enregistrer</button></div>
+</form>
+<div class="card" style="margin-top:16px"><h2>Compte TikTok de la boutique</h2>
+  {% if tt_connected %}<p><span class="pill ok">connecté</span></p>
+  <form method="post" action="/boutique/tiktok/deconnecter" data-confirm="Déconnecter le compte TikTok de la boutique ?"><input type="hidden" name="csrf" value="{{ csrf }}"><button>Déconnecter</button></form>
+  {% else %}<p><span class="pill warn">non connecté</span></p>
+    {% if tt_ready %}<p><a class="btn primary" href="/tiktok/connect?target=boutique">Connecter le compte TikTok de la boutique</a></p>
+    {% else %}<p class="small">Ajoute <code>TIKTOK_CLIENT_KEY</code> et <code>TIKTOK_CLIENT_SECRET</code> dans <code>.env</code>.</p>{% endif %}
+  {% endif %}
+  <p class="hint">C'est un compte à part de celui de la chaîne (page Comptes). Sur l'écran de TikTok, vérifie que tu es connecté avec le <b>compte de la boutique</b> avant d'autoriser (change de compte si besoin). Même app TikTok, même adresse de retour.</p>
+</div>
+{% endblock %}

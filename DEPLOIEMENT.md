@@ -440,3 +440,24 @@ TikTok : l'API n'accepte les photos que par adresse (PULL_FROM_URL) ; le domaine
 (`PUBLIC_VIDEO_BASE_URL`) doit être vérifié dans le portail TikTok (Manage URL properties). Sinon l'envoi TikTok
 échoue avec un message explicite, sans bloquer Instagram et Facebook.
 Fond de carte : us-atlas (ISC), géométries Albers avec l'Alaska et Hawaï en encart.
+
+## Boutique (vidéos produit TikTok Shop)
+
+Rien à ajouter au `.env` : la boutique réutilise les clés de la chaîne (Claude, FreeLLMAPI, Cloudflare, app TikTok).
+
+```bash
+cd /opt/dailyshorts && git pull
+docker compose up -d --build          # crée le conteneur dailyshorts-boutique et met à jour l'admin
+docker compose logs -f boutique
+```
+
+Puis dans l'admin, onglet **Boutique** :
+
+1. **Personnage** : ajuste l'apparence et le style, puis « Créer le portrait » ; vérifie le visage.
+2. **Produits** : ajoute un produit (fiche recopiée du vendeur) avec tes photos et vidéos de l'échantillon.
+3. **Vidéo du jour** : « Créer la vidéo maintenant », puis regarde le résultat (5 à 15 minutes).
+4. **Réglages** : « Connecter le compte TikTok de la boutique ». Sur l'écran de TikTok, vérifie que tu es connecté
+   avec le compte de la boutique (pas celui de la chaîne) avant d'autoriser. Même app TikTok, même adresse de retour.
+   Coche ensuite « Envoyer en brouillon dans ma boîte TikTok ».
+
+Par défaut : création à 06:00, envoi à 12:00, et rien ne part sans ta validation.

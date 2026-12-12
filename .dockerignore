@@ -6,3 +6,5 @@ output/
 public/
 .venv/
 __pycache__/
+tests/
+.pytest_cache/

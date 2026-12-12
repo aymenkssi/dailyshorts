@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% block title %}Boutique · Produits{% endblock %}
+{% block body %}
+<nav class="subnav">
+  <a href="/boutique" class="{{ 'on' if active == 'boutique/dashboard' or active == 'boutique/day' }}">Vidéo du jour</a>
+  <a href="/boutique/produits" class="{{ 'on' if active in ('boutique/products', 'boutique/product') }}">Produits</a>
+  <a href="/boutique/personnage" class="{{ 'on' if active == 'boutique/persona' }}">Personnage</a>
+  <a href="/boutique/reglages" class="{{ 'on' if active == 'boutique/settings' }}">Réglages</a>
+  <a href="/boutique/journal" class="{{ 'on' if active == 'boutique/journal' }}">Journal</a>
+</nav>
+<h1>Produits</h1>
+<div class="grid">
+<div class="card"><h2>File</h2>
+{% if items %}<div class="scroll"><table><tr><th>Produit</th><th>Médias</th><th>État</th><th></th></tr>
+{% for p in items %}<tr>
+  <td><a href="/boutique/produits/{{ p.id }}">{{ p.name }}</a>{% if p.price %}<br><span class="mute small">{{ p.price }}</span>{% endif %}</td>
+  <td>{% if p.media %}{{ p.media|length }}{% else %}<span class="pill warn">aucun</span>{% endif %}</td>
+  <td>{% if p.status == 'file' %}<span class="pill">en file</span>{% else %}<span class="pill ok">vidéo le {{ p.used_on }}</span>{% endif %}</td>
+  <td><div class="actions" style="margin:0">
+  {% if p.status == 'file' %}
+    <form method="post" action="/boutique/produits/{{ p.id }}/monter"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="mini" title="Monter">↑</button></form>
+    <form method="post" action="/boutique/produits/{{ p.id }}/descendre"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="mini" title="Descendre">↓</button></form>
+  {% else %}
+    <form method="post" action="/boutique/produits/{{ p.id }}/remettre"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="mini">Refaire une vidéo</button></form>
+  {% endif %}</div></td>
+</tr>{% endfor %}</table></div>
+<p class="hint">Chaque jour, la vidéo présente le premier produit « en file » qui a au moins une photo ou une vidéo.</p>
+{% else %}<p class="mute">Aucun produit. Ajoute le premier ci-contre.</p>{% endif %}
+</div>
+<div class="card"><h2>Ajouter un produit</h2>
+{% if error %}<p class="err">{{ error }}</p>{% endif %}
+<form method="post" action="/boutique/produits/ajouter?csrf={{ csrf }}" enctype="multipart/form-data">
+{% set f = form %}{% include "boutique/_product_fields.html" %}
+<label for="files">Tes photos et vidéos du produit</label>
+<input id="files" type="file" name="files" multiple accept="image/jpeg,image/png,image/webp,video/mp4,video/quicktime,video/webm">
+<p class="hint">Filme l'échantillon reçu : déballage, le produit en main, une démonstration (quelques secondes par vidéo suffisent). Le nom du fichier aide l'IA (ex. « demonstration.mp4 », « deballage.jpg »). Pas besoin de montrer ton visage.</p>
+<div class="actions"><button class="primary">Ajouter</button></div>
+</form></div>
+</div>
+{% endblock %}

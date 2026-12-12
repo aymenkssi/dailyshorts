@@ -6,6 +6,7 @@ RUN pip install "fastapi>=0.115" "uvicorn>=0.30" "jinja2>=3.1" "python-multipart
 
 WORKDIR /app
 COPY shorts/__init__.py shorts/store.py ./shorts/
+COPY boutique ./boutique
 COPY admin ./admin
 
 # Même utilisateur que le pipeline (UID 1000) : ils partagent state/ et output/

@@ -61,3 +61,14 @@ line-height:1.45;max-height:70vh;margin:0;white-space:pre-wrap;word-break:break-
 }
 
 .grid-table{width:auto;margin:6px 0}.grid-table th,.grid-table td{padding:6px 14px 6px 0;border:0}.grid-table input[type=checkbox]{width:20px;height:20px}.grid-table input[type=time]{width:130px;padding:6px 8px}
+
+/* Boutique */
+.subnav{display:flex;gap:4px;flex-wrap:wrap;margin:-4px 0 18px;border-bottom:1px solid var(--line);padding-bottom:10px}
+.subnav a{padding:5px 10px;border-radius:8px;text-decoration:none;color:var(--mute);font-weight:600;font-size:14px}
+.subnav a.on,.subnav a:hover{background:var(--info-bg);color:var(--ink)}
+.media-grid{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));margin-bottom:12px}
+.media-grid figure{margin:0}.media-grid img,.media-grid video{width:100%;aspect-ratio:9/16;object-fit:cover;border-radius:10px;background:#000;display:block}
+.media-grid figcaption{word-break:break-all;margin:4px 0}
+.players.shop{grid-template-columns:minmax(0,1fr) minmax(0,1.3fr)}
+.players.shop video{max-height:75vh;aspect-ratio:9/16;object-fit:contain}
+@media (max-width:700px){.players.shop{grid-template-columns:1fr}}
