@@ -95,11 +95,16 @@ def is_video(path):
     return Path(path).suffix.lower() in VIDEO_EXT
 
 
-def fit_on_blur(img_path, out, L, margin=0.06):
-    """Photo du produit posée entière au centre du cadre vertical, sur un agrandissement flou d'elle-même :
-    rien n'est rogné, quel que soit le format de la photo."""
+def fit_on_blur(img_path, out, L, margin=0.06, crop_ratio=None):
+    """Photo posée entière au centre du cadre vertical, sur un agrandissement flou d'elle-même : rien n'est
+    rogné, quel que soit le format de la photo. crop_ratio (largeur/hauteur) : recadre d'abord une image plus
+    large que ce rapport, autour de son centre (personnage d'une image en paysage)."""
     from PIL import ImageFilter, ImageOps
     src = ImageOps.exif_transpose(Image.open(img_path)).convert("RGB")
+    if crop_ratio and src.width / src.height > crop_ratio:
+        w = round(src.height * crop_ratio)
+        left = (src.width - w) // 2
+        src = src.crop((left, 0, left + w, src.height))
     bg = ImageOps.fit(src, (L.w, L.h), Image.LANCZOS).filter(ImageFilter.GaussianBlur(L.w / 22))
     bg = Image.blend(bg, Image.new("RGB", bg.size, (12, 10, 20)), 0.35)
     maxw, maxh = L.w * (1 - 2 * margin), L.h * 0.62
@@ -183,7 +188,8 @@ def badge(L, text, out, fill=(0, 0, 0, 150), size=None):
 def assemble(scenes, images, voice, words, out_dir, music_dir=None, music_volume=0.1, layout=SHOP,
              particles=False, parallax=True, title=None, flat=(), disclosure=None, cta_text=None):
     """images[i] : image ou vidéo (déjà au format) du plan i. disclosure : mention affichée en haut pendant
-    toute la vidéo (« Image virtuelle · Collaboration commerciale ») ; cta_text : bandeau pendant le dernier plan."""
+    toute la vidéo (« Image virtuelle · Collaboration commerciale ») ; cta_text : bandeau pendant le dernier plan,
+    juste au-dessus des sous-titres (sous le visage du personnage)."""
     L = layout
     out_dir = Path(out_dir)
     audio_dur = media_duration(voice)
@@ -227,7 +233,7 @@ def assemble(scenes, images, voice, words, out_dir, music_dir=None, music_volume
         a, b = timings[-1]
         cmd += ["-loop", "1", "-framerate", str(FPS), "-t", f"{total:.3f}", "-i", str(png)]
         fc += (f"[{nin}:v]format=rgba,fade=t=in:st={a:.2f}:d=0.4:alpha=1[ct];"
-               f"[{last}][ct]overlay={(L.w - bw) // 2}:{int(L.h * 0.30)}:enable='between(t,{a:.2f},{b:.2f})'[oc];")
+               f"[{last}][ct]overlay={(L.w - bw) // 2}:{int(L.h * 0.52)}:enable='between(t,{a:.2f},{b:.2f})'[oc];")
         last, nin = "oc", nin + 1
     if title:  # titre en gros sur la 1re seconde : sert de couverture
         card = out_dir / "title.png"

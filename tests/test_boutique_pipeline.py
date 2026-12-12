@@ -68,3 +68,20 @@ def test_main_produces_video(tmp_state, monkeypatch):
     with pytest.raises(SystemExit) as e:
         main.main()
     assert e.value.code == 0 and store.day_status("2026-12-13")["state"] == "aucun produit"
+
+
+def test_persona_photos_mode_uses_own_images(tmp_state, monkeypatch):
+    """Mode « photos » : tes images du personnage sont utilisées telles quelles, aucune image n'est générée."""
+    from boutique import editing, main, persona
+    from shorts import media_gen as images
+    buf = io.BytesIO()
+    Image.new("RGB", (1200, 655), (180, 140, 120)).save(buf, "JPEG")
+    buf.seek(0)
+    persona.add_photo("lina.jpg", buf)
+    monkeypatch.setattr(images, "generate_images", lambda *a, **k: (_ for _ in ()).throw(AssertionError("pas d'IA")))
+    sc = {"scenes": [{"type": "persona", "shot": "x"}, {"type": "product", "media": 0}, {"type": "persona", "shot": "y"}]}
+    out = tmp_state / "output" / "boutique" / "2026-12-12"
+    out.mkdir(parents=True)
+    imgs, flat = main.persona_images(sc, out)
+    assert set(imgs) == {0, 2} and flat == {0, 2}      # paysage : posée entière sur fond flou
+    assert Image.open(imgs[0]).size == (editing.SHOP.w, editing.SHOP.h)

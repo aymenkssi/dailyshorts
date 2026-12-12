@@ -9,25 +9,46 @@
   <a href="/boutique/journal" class="{{ 'on' if active == 'boutique/journal' }}">Journal</a>
 </nav>
 <h1>Personnage virtuel</h1>
+<div class="card" style="margin-bottom:16px"><h2>Tes images du personnage ({{ photos|length }})</h2>
+<p class="hint">Dépose l'image de ton personnage (et, si tu veux, quelques variantes : autre pose, autre expression, même visage et mêmes vêtements). En mode « Mes images », ce sont elles qui apparaissent dans les vidéos : le visage est exactement le même partout. Idéal : des images verticales (9:16). Les images en paysage sont posées entières sur un fond flou. Uniquement des images générées par IA, jamais la photo d'une personne réelle.</p>
+<div class="media-grid">
+{% for name in photos %}<figure>
+  <img src="/boutique/personnage/photos/{{ name }}" alt="{{ name }}" style="object-fit:contain">
+  <figcaption class="small">{{ name }}{% if p.ref_photo == name %} · <b>portrait de référence</b>{% endif %}</figcaption>
+  <div class="actions" style="margin:0">
+  {% if p.ref_photo != name %}<form method="post" action="/boutique/personnage/photos/{{ name }}/reference"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="mini">Portrait de référence</button></form>{% endif %}
+  <form method="post" action="/boutique/personnage/photos/{{ name }}/supprimer" data-confirm="Supprimer cette image ?"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="mini danger">Supprimer</button></form>
+  </div>
+</figure>{% endfor %}
+</div>
+<form method="post" action="/boutique/personnage/photos?csrf={{ csrf }}" enctype="multipart/form-data">
+<label for="pfiles">Ajouter des images</label>
+<input id="pfiles" type="file" name="files" multiple accept="image/jpeg,image/png,image/webp">
+<div class="actions"><button class="primary">Envoyer</button></div></form>
+</div>
 <div class="grid">
 <div class="card"><h2>Portrait de référence</h2>
 {% if has_ref %}<img src="/boutique/personnage/portrait.jpg?v={{ stamp }}" alt="Portrait du personnage" style="width:100%;max-width:360px;border-radius:12px">
-<p class="hint">Ce visage est envoyé avec chaque image pour que le personnage reste le même d'une vidéo à l'autre.</p>
-{% else %}<p class="mute">Pas encore de portrait. Il sera créé à la première vidéo, ou tout de suite avec le bouton ci-dessous (Cloudflare requis).</p>{% endif %}
+<p class="hint">Sert de modèle de visage aux images générées par l'IA (mode « IA ») et au kit pour un avatar parlant.</p>
+{% else %}<p class="mute">Pas encore de portrait : dépose ton image ci-dessus (elle devient le portrait), ou fais-en générer un.</p>{% endif %}
 {% if pending %}<p><b>Nouveau portrait en cours…</b> recharge la page dans une minute.</p>{% endif %}
-<form method="post" action="/boutique/personnage/portrait" data-confirm="Créer un nouveau visage ? Les prochaines vidéos utiliseront ce nouveau visage."><input type="hidden" name="csrf" value="{{ csrf }}">
-<div class="actions"><button>{{ 'Nouveau portrait' if has_ref else 'Créer le portrait' }}</button></div></form>
+<form method="post" action="/boutique/personnage/portrait" data-confirm="Générer un NOUVEAU visage par l'IA ? Il remplacera le portrait actuel (tes images restent).">
+<input type="hidden" name="csrf" value="{{ csrf }}">
+<div class="actions"><button>Générer un portrait par l'IA</button></div></form>
 </div>
 <div class="card"><h2>Fiche</h2>
 <form method="post" action="/boutique/personnage"><input type="hidden" name="csrf" value="{{ csrf }}">
+<label for="mode">Images du personnage dans les vidéos</label>
+<select id="mode" name="mode">{% for k, v in modes.items() %}<option value="{{ k }}"{{ ' selected' if p.mode == k }}>{{ v }}</option>{% endfor %}</select>
+{% if p.mode == 'photos' and not photos %}<p class="err">Aucune image déposée : les images seront générées par l'IA en attendant.</p>{% endif %}
 <label for="name">Prénom</label><input id="name" type="text" name="name" value="{{ p.name }}" maxlength="40">
-<label for="look">Apparence (en anglais, pour le générateur d'images)</label>
+<label for="look">Apparence (en anglais : pour le mode IA)</label>
 <textarea id="look" name="look" rows="4" maxlength="600">{{ p.look }}</textarea>
-<p class="hint">Âge, visage, cheveux, vêtements et leurs couleurs. Ne décris jamais une personne réelle.</p>
+<p class="hint">Âge, visage, cheveux, vêtements et leurs couleurs, comme sur ton image.</p>
 <label for="place">Décor (en anglais)</label><input id="place" type="text" name="place" value="{{ p.place }}" maxlength="300">
-<label for="style">Style d'image</label>
+<label for="style">Style d'image (mode IA)</label>
 <select id="style" name="style">{% for k, v in styles.items() %}<option value="{{ k }}"{{ ' selected' if p.style == k }}>{{ v }}</option>{% endfor %}</select>
-<p class="hint">Le style 3D ou illustration montre d'emblée que le personnage est virtuel. La mention « Image virtuelle » est de toute façon affichée sur toute la vidéo.</p>
+<p class="hint">La mention « Image virtuelle » est affichée sur toute la vidéo, quel que soit le style : c'est encore plus important avec un personnage réaliste.</p>
 <label for="tone">Ton (en français)</label><input id="tone" type="text" name="tone" value="{{ p.tone }}" maxlength="300">
 <div class="actions"><button class="primary">Enregistrer</button></div>
 </form></div>

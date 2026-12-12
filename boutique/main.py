@@ -54,15 +54,42 @@ def write_script(out):
 
 
 def persona_images(sc, out):
-    """Une image par plan du personnage, avec le portrait de référence pour garder le même visage."""
+    """Une image par plan du personnage. Renvoie ({plan: image}, {plans sans parallaxe}).
+    Mode « photos » (par défaut si tu as déposé des images) : tes images, tour à tour, donc exactement le même
+    visage dans toutes les vidéos. Mode « ia » : images générées avec le portrait de référence."""
     p = persona.get()
-    ref = persona.reference() or persona.make_reference()
     idx = [i for i, s in enumerate(sc["scenes"]) if s["type"] == "persona"]
+    own = persona.photos()
+    if p["mode"] == "photos" and own:
+        import random
+        order = own[:]
+        random.Random(out.name).shuffle(order)  # ordre différent d'une vidéo à l'autre, stable pour une relance
+        d = out / "persona"
+        d.mkdir(parents=True, exist_ok=True)
+        images, flat = {}, set()
+        from PIL import Image
+        for k, i in enumerate(idx):
+            dest = d / f"scene_{i:03d}.jpg"
+            src = persona.photo_path(order[k % len(order)])
+            w, h = Image.open(src).size
+            vertical = h / w >= 1.2
+            if not dest.exists():
+                if vertical:  # image verticale : plein cadre, zoom/pan normal
+                    shutil.copy(src, dest)
+                else:         # paysage ou carré : recadrée en 4:5 autour du centre (le personnage, plus grand),
+                    # posée sur un fond flou ; pas de recadrage plein écran, qui agrandirait l'image 3×
+                    editing.fit_on_blur(src, dest, editing.SHOP, margin=0, crop_ratio=4 / 5)
+            if not vertical:
+                flat.add(i)
+            images[i] = dest
+        print(f"  {len(idx)} plan(s) avec tes images du personnage ({len(own)} disponible(s))")
+        return images, flat
+    ref = persona.reference() or persona.make_reference()
     prompts = [persona.scene_prompt(p, sc["scenes"][i]["shot"], with_ref=bool(ref)) for i in idx]
     plain = [persona.scene_prompt(p, sc["scenes"][i]["shot"], with_ref=False) for i in idx]
     refs = [[ref] if ref else [] for _ in idx]
     paths = media_gen.generate_images(prompts, out / "persona", IMAGE_SIZE, refs=refs, plain=plain)
-    return dict(zip(idx, paths))
+    return dict(zip(idx, paths)), set()
 
 
 def produce(sc, out):
@@ -79,11 +106,10 @@ def produce(sc, out):
     voice, words = tts.synthesize_voice(narration, out, voice=s["kokoro_voice"], speed=s["kokoro_speed"])
     timings, _ = editing.scene_timings(scenes, words, editing.media_duration(voice))
     print("images du personnage…")
-    sources = persona_images(sc, out)
+    sources, flat = persona_images(sc, out)
     print("plans du produit…")
     shots = out / "shots"
     shots.mkdir(exist_ok=True)
-    flat = set()
     for i, scene in enumerate(scenes):
         if scene["type"] != "product":
             continue

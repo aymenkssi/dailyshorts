@@ -45,7 +45,7 @@ docker compose exec shorts python main.py --date 2026-11-12   # reprendre un jou
 Module `boutique/`, onglet **Boutique** de l'admin, conteneur `boutique` (même image, son propre planificateur :
 une vidéo produit ne retarde jamais les vidéos d'histoire).
 
-Chaque jour, il prend le prochain produit de la file (une fiche + **tes** photos et vidéos de l'échantillon reçu),
+À chaque vidéo (**à la demande** par défaut, ou certains jours choisis dans Boutique > Réglages), il prend le prochain produit de la file (une fiche + **tes** photos et vidéos de l'échantillon reçu),
 écrit un script en français, fait parler un personnage virtuel et monte une vidéo verticale de ~30 s, puis l'envoie
 **en brouillon** dans la boîte TikTok du **compte de la boutique** (jeton à part de celui de la chaîne).
 Tu ajoutes le lien produit TikTok Shop dans l'appli et tu publies : l'API de TikTok ne permet pas de l'ajouter.
@@ -54,7 +54,7 @@ Tu ajoutes le lien produit TikTok Shop dans l'appli et tu publies : l'API de Tik
 |---|---|---|
 | Script | `shorts/script_writer.py` (Claude, puis FreeLLMAPI, puis Cloudflare) | écrit uniquement à partir de la fiche, relu, puis contrôlé par du code |
 | Voix | Kokoro | voix française `ff_siwis`, minutage des mots estimé (Kokoro ne le donne qu'en anglais) |
-| Images du personnage | `shorts/media_gen.py` (Cloudflare FLUX.2) | même portrait de référence chaque jour = même visage ; le produit n'est jamais dessiné |
+| Images du personnage | — / `shorts/media_gen.py` (Cloudflare FLUX.2) | par défaut **tes images du personnage** (déposées dans Boutique > Personnage), donc le même visage dans toutes les vidéos ; sinon images générées avec le portrait de référence ; le produit n'est jamais dessiné |
 | Montage | `shorts/editing.py` (sous-titres, zoom/pan, parallaxe) | tes photos/vidéos posées entières sur fond flou, mention permanente, bandeau final |
 | Envoi | `publish/platforms.py` (TikTok) | brouillon uniquement, compte de la boutique |
 

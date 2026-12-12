@@ -45,6 +45,7 @@ def log_tail(n=40):
 def dashboard(request: Request):
     recent = [store.day_status(d) for d in store.list_days(14)]
     return page(request, "dashboard", d=store.day_status(today()), queue=products.queue()[:5],
+                schedule=store.schedule_text(), n_photos=len(persona.photos()),
                 ready=products.next_ready(), recent=recent, log=log_tail(), has_ref=bool(persona.reference()),
                 tt_connected=(store.STATE / "tiktok_token.json").exists())
 
@@ -213,9 +214,53 @@ def product_action(pid: str, action: str):
 # ---------------- Personnage ----------------
 @router.get("/personnage", response_class=HTMLResponse)
 def persona_page(request: Request):
-    return page(request, "persona", p=persona.get(), styles=persona.STYLE_LABELS,
-                has_ref=bool(persona.reference()), pending=(persona.DIR / ".regen").exists(),
+    return page(request, "persona", p=persona.get(), styles=persona.STYLE_LABELS, modes=persona.MODES,
+                photos=persona.photos(), has_ref=bool(persona.reference()), pending=(persona.DIR / ".regen").exists(),
                 stamp=int(persona.REF.stat().st_mtime) if persona.reference() else 0)
+
+
+@router.post("/personnage/photos")
+async def persona_photos_add(files: List[UploadFile] = File(default=[])):
+    saved, errors = [], []
+    for f in files or []:
+        if not f or not f.filename:
+            continue
+        try:
+            saved.append(persona.add_photo(f.filename, f.file))
+        except ValueError as e:
+            errors.append(f"{f.filename} : {e}")
+        finally:
+            await f.close()
+    msg = f"{len(saved)} image(s) ajoutée(s)."
+    if saved and not persona.reference():
+        persona.set_reference_from_photo(saved[0])  # la première image devient le portrait de référence
+        msg += " La première est aussi le portrait de référence."
+    if errors:
+        msg += " Refusé : " + " ; ".join(errors)
+    return core.back("/boutique/personnage", msg)
+
+
+@router.get("/personnage/photos/{name}")
+def persona_photo(name: str):
+    try:
+        return FileResponse(persona.photo_path(name), media_type="image/jpeg")
+    except (ValueError, FileNotFoundError):
+        raise HTTPException(404)
+
+
+@router.post("/personnage/photos/{name}/{action}")
+def persona_photo_action(name: str, action: str):
+    try:
+        persona.photo_path(name)
+    except (ValueError, FileNotFoundError):
+        raise HTTPException(404)
+    if action == "reference":
+        persona.set_reference_from_photo(name)
+        return core.back("/boutique/personnage", "Portrait de référence mis à jour.")
+    if action == "supprimer":
+        persona.remove_photo(name)
+        return core.back("/boutique/personnage", "Image supprimée.")
+    raise HTTPException(404)
 
 
 @router.post("/personnage")
@@ -223,7 +268,7 @@ async def persona_save(request: Request):
     form = await request.form()
     before = persona.get()
     try:
-        p = persona.save({k: form.get(k, before[k]) for k in ("name", "look", "place", "style", "tone")})
+        p = persona.save({k: form.get(k, before[k]) for k in ("name", "look", "place", "style", "tone", "mode")})
     except ValueError as e:
         return core.back("/boutique/personnage", str(e))
     changed = p["look"] != before["look"] or p["style"] != before["style"]
@@ -253,6 +298,7 @@ def persona_image():
 @router.get("/reglages", response_class=HTMLResponse)
 def settings_page(request: Request):
     return page(request, "settings", s=store.get_settings(), voices=store.VOICES.split(","),
+                day_names=store.DAY_NAMES, auto_days=store.auto_days(),
                 tt_connected=(store.STATE / "tiktok_token.json").exists(),
                 tt_ready=core.os.environ.get("TIKTOK_CLIENT_KEY", "") not in ("", "..."))
 
@@ -260,7 +306,8 @@ def settings_page(request: Request):
 @router.post("/reglages")
 async def settings_save(request: Request):
     form = await request.form()
-    values = {k: form.get(k, "") for k, (_, _, kind) in store.SCHEMA.items() if kind != "bool"}
+    values = {k: form.get(k, "") for k, (_, _, kind) in store.SCHEMA.items() if kind not in ("bool", "days")}
+    values["auto_days"] = form.getlist("auto_days")  # cases à cocher des jours ; aucune = à la demande
     values.update({k: k in form for k, (_, _, kind) in store.SCHEMA.items() if kind == "bool"})
     try:
         store.save_settings(values)

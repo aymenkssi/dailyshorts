@@ -77,10 +77,11 @@ def test_persona_and_settings(client):
     r = client.post("/boutique/reglages", data={"csrf": tok, "generate_at": "07:30", "publish_at": "13:00", "video_seconds": "25",
                                        "disclosure": "Publicité", "cta_text": "", "kokoro_voice": "ff_siwis",
                                        "kokoro_speed": "1.0", "music_volume": "0.05", "claude_model": "sonnet",
-                                       "publish_tiktok": "on"})
+                                       "publish_tiktok": "on", "auto_days": ["0", "3"]})
     assert "Réglages enregistrés" in r.text
     s = store.get_settings()
     assert s["generate_at"] == "07:30" and s["publish_tiktok"] and not s["require_approval"]
+    assert s["auto_days"] == "0,3"
     assert s["disclosure"].startswith("Image virtuelle")  # la mention obligatoire est remise en tête
     r = client.post("/boutique/reglages", data={"csrf": tok, "generate_at": "25:00"})
     assert "Non enregistré" in r.text
@@ -116,3 +117,21 @@ def test_tiktok_connect_for_boutique_uses_separate_token(client, monkeypatch, tm
     assert r.status_code == 303 and "tiktok.com" in r.headers["location"]
     assert appmod.tiktok_token_file("boutique") == store.STATE / "tiktok_token.json"
     assert appmod.tiktok_token_file("") == appmod.TT_TOKEN
+
+
+def test_persona_photo_upload(client):
+    from PIL import Image
+
+    from boutique import persona
+    tok = csrf(client, "/boutique/personnage")
+    buf = io.BytesIO()
+    Image.new("RGB", (1200, 655), (200, 160, 140)).save(buf, "JPEG")
+    r = client.post(f"/boutique/personnage/photos?csrf={tok}",
+                    files=[("files", ("lina.jpg", io.BytesIO(buf.getvalue()), "image/jpeg"))])
+    assert "1 image(s) ajoutée(s)" in r.text and "portrait de référence" in r.text
+    name = persona.photos()[0]
+    assert persona.reference() is not None
+    assert client.get(f"/boutique/personnage/photos/{name}").status_code == 200
+    assert client.get("/boutique/personnage/portrait.jpg").status_code == 200
+    client.post(f"/boutique/personnage/photos/{name}/supprimer", data={"csrf": tok})
+    assert persona.photos() == []

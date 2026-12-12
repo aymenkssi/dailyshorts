@@ -33,3 +33,23 @@ def test_add_media_queue(tmp_state):
         products.get("../../etc")
     products.remove(a)
     assert products.get(a) is None
+
+
+def test_persona_photos_and_reference(tmp_state):
+    from PIL import Image
+
+    from boutique import persona
+    buf = io.BytesIO()
+    Image.new("RGB", (1200, 655), (180, 140, 120)).save(buf, "JPEG")
+    buf.seek(0)
+    name = persona.add_photo("perso.jpg", buf)
+    assert persona.photos() == [name]
+    with pytest.raises(ValueError):
+        persona.add_photo("x.jpg", io.BytesIO(b"not an image"))
+    with pytest.raises(ValueError):
+        persona.add_photo("x.gif", io.BytesIO(b"GIF89a"))
+    persona.set_reference_from_photo(name)
+    assert Image.open(persona.REF).size == (496, 496)
+    assert persona.get()["ref_photo"] == name and persona.get()["mode"] == "photos"
+    with pytest.raises(ValueError):
+        persona.photo_path("../persona.json")

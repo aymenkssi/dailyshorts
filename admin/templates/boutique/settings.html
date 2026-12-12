@@ -12,12 +12,15 @@
 <form method="post" action="/boutique/reglages"><input type="hidden" name="csrf" value="{{ csrf }}">
 <div class="grid">
 <div class="card"><h2>Programmation</h2>
+  <label>Création automatique</label>
+  <div class="actions" style="margin-top:4px">{% for name in day_names %}<label class="check" style="margin:0 10px 0 0"><input type="checkbox" name="auto_days" value="{{ loop.index0 }}"{{ ' checked' if loop.index0 in auto_days }}> {{ name[:3] }}.</label>{% endfor %}</div>
+  <p class="hint">Aucun jour coché = <b>à la demande</b> : une vidéo n'est créée que quand tu cliques sur « Créer la vidéo maintenant » (idéal pour quelques vidéos par mois).</p>
   <div class="row2">
-    <div><label for="generate_at">Création de la vidéo</label><input id="generate_at" type="time" name="generate_at" value="{{ s.generate_at }}"></div>
+    <div><label for="generate_at">Heure de création (jours cochés)</label><input id="generate_at" type="time" name="generate_at" value="{{ s.generate_at }}"></div>
     <div><label for="publish_at">Envoi du brouillon TikTok</label><input id="publish_at" type="time" name="publish_at" value="{{ s.publish_at }}"></div>
   </div>
   <p class="hint">Heure de Paris.</p>
-  <label class="check"><input type="checkbox" name="require_approval"{{ ' checked' if s.require_approval }}> Exiger ma validation avant l'envoi</label>
+<label class="check"><input type="checkbox" name="require_approval"{{ ' checked' if s.require_approval }}> Exiger ma validation avant l'envoi</label>
   <label class="check"><input type="checkbox" name="publish_tiktok"{{ ' checked' if s.publish_tiktok }}> Envoyer en brouillon dans ma boîte TikTok</label>
   <p class="hint">Le lien produit TikTok Shop ne peut pas être ajouté par l'API : tu finis la publication depuis l'appli.</p>
 </div>
