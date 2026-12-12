@@ -81,6 +81,8 @@ pip install -r requirements-dev.txt && python -m pytest -q tests     # tests de 
 Fichiers : `state/boutique/` (produits et médias, personnage, réglages, jeton TikTok), `output/boutique/<jour>/`.
 Coût : ~1 000 neurons Cloudflare par vidéo produit, pris sur le même quota gratuit que la chaîne.
 
-Plus tard, un avatar qui parle vraiment (HeyGen ou modèle open source sur GPU) : dans `persona_images()`
-(`boutique/main.py`), remplacer l'image d'un plan « persona » par une vidéo `.mp4` de même durée suffit,
-le montage sait déjà lire des vidéos.
+**Avatar parlant (Higgsfield ou autre)** : sous chaque vidéo, l'admin propose un **kit** (pour chaque plan du
+personnage : son image et l'extrait exact de la voix, plus un mode d'emploi). Tu génères l'avatar parlant dans
+Higgsfield (image + audio), tu déposes les clips plan par plan, et « Remonter la vidéo » refait le montage avec eux
+(`python -m boutique.main --remix`) : les lèvres tombent pile, puisque la voix de la vidéo est la même. Les plans
+sans clip restent comme avant ; l'approbation est remise à zéro pour que tu revoies la vidéo.

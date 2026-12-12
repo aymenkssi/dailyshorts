@@ -116,13 +116,16 @@ def fit_on_blur(img_path, out, L, margin=0.06, crop_ratio=None):
     return Path(out)
 
 
-def fit_clip(video_path, dur, out, L):
-    """Vidéo du produit mise au format vertical : entière sur un fond flou si elle n'est pas verticale, sans
-    le son, ralentie au plus de 1,5× puis figée sur sa dernière image si elle est plus courte que le plan."""
+def fit_clip(video_path, dur, out, L, slow=True, crop_ratio=None):
+    """Vidéo mise au format vertical : entière sur un fond flou si elle n'est pas verticale, sans le son, puis
+    figée sur sa dernière image si elle est plus courte que le plan. slow : la ralentir d'abord (1,5× au plus) ;
+    à couper pour un avatar parlant, dont les lèvres doivent rester calées sur la voix.
+    crop_ratio (largeur/hauteur) : recadre d'abord une vidéo plus large autour de son centre."""
     W, H = L.w, L.h
     src_dur = max(0.1, media_duration(video_path))
-    slow = min(1.5, max(1.0, dur / src_dur))
-    vf = (f"[0:v]setpts={slow:.4f}*PTS,fps={FPS},split[a][b];"
+    k = min(1.5, max(1.0, dur / src_dur)) if slow else 1.0
+    crop = f"crop='min(iw,ih*{crop_ratio:.4f})':ih," if crop_ratio else ""
+    vf = (f"[0:v]{crop}setpts={k:.4f}*PTS,fps={FPS},split[a][b];"
           f"[a]scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H},boxblur=40:2,eq=brightness=-0.06[bg];"
           f"[b]scale={W}:{H}:force_original_aspect_ratio=decrease[fg];"
           f"[bg][fg]overlay=(W-w)/2:'if(gte(h,H*0.8),(H-h)/2,max(H*0.08,H*0.40-h/2))',tpad=stop_mode=clone:stop_duration={dur:.3f},format=yuv420p[v]")

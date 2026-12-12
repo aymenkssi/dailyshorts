@@ -69,3 +69,17 @@ def test_on_demand_by_default(tmp_state, monkeypatch):
     assert calls == [["--no-publish"]]
     store.save_settings({"auto_days": [0, 3]})
     assert store.schedule_text() == "lundi, jeudi à 06:00"
+
+
+def test_remix_flag(tmp_state, monkeypatch):
+    from boutique import scheduler, store
+    monkeypatch.setattr(scheduler, "LOG_FILE", tmp_state / "output" / "scheduler.log")
+    monkeypatch.setattr(scheduler, "PERSONA_FLAG", tmp_state / "state" / "persona" / ".regen")
+    calls = []
+    monkeypatch.setattr(scheduler, "run", lambda day, label, args, retries=0: calls.append(args) or True)
+    day = "2026-12-12"
+    store.day_dir(day).mkdir(parents=True)
+    (store.day_dir(day) / "final.mp4").write_bytes(b"x")
+    store.set_flag(day, "remix")
+    scheduler.tick(dt.datetime(2026, 12, 12, 9, 0, tzinfo=TZ))
+    assert calls == [["--remix", "--no-publish"]] and not store.has_flag(day, "remix")

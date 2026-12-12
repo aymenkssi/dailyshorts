@@ -135,3 +135,34 @@ def test_persona_photo_upload(client):
     assert client.get("/boutique/personnage/portrait.jpg").status_code == 200
     client.post(f"/boutique/personnage/photos/{name}/supprimer", data={"csrf": tok})
     assert persona.photos() == []
+
+
+def test_video_page_kit_and_clips(client, tmp_state):
+    """Page d'une vidéo terminée : boutons, kit à télécharger, dépôt d'un clip par plan."""
+    import json
+    import zipfile
+
+    from boutique import store
+    day = "2026-12-12"
+    out = store.day_dir(day)
+    (out / "kit").mkdir(parents=True)
+    (out / "final.mp4").write_bytes(b"x")
+    (out / "script.json").write_text(json.dumps({"title": "t", "product_name": "Lampe", "persona": "Lina",
+        "caption_full": "Légende", "media": ["a.jpg"], "scenes": [
+            {"type": "persona", "narration": "Bonjour", "shot": "x"}, {"type": "product", "narration": "Voici", "media": 0}]}))
+    (out / "kit" / "plans.json").write_text(json.dumps([{"i": 0, "n": 1, "narration": "Bonjour", "duration": 1.2}]))
+    (out / "kit" / "plan_01_audio.mp3").write_bytes(b"mp3")
+    (out / "kit" / "LISEZMOI.txt").write_text("mode d'emploi")
+    r = client.get(f"/boutique/videos/{day}")
+    assert r.status_code == 200 and "Approuver" in r.text and "Avatar parlant" in r.text
+    z = zipfile.ZipFile(io.BytesIO(client.get(f"/boutique/videos/{day}/kit.zip").content))
+    assert sorted(z.namelist()) == ["LISEZMOI.txt", "plan_01_audio.mp3"]
+    tok = csrf(client, f"/boutique/videos/{day}")
+    r = client.post(f"/boutique/videos/{day}/clips?csrf={tok}",
+                    files=[("clip_0", ("lina.mp4", io.BytesIO(b"mp4"), "video/mp4")),
+                           ("clip_5", ("x.mp4", io.BytesIO(b"mp4"), "video/mp4"))])
+    assert "1 clip(s) déposé(s)" in r.text and "plan inconnu" in r.text
+    assert (out / "clips" / "scene_000.mp4").exists() and store.has_flag(day, "remix")
+    assert "clip déposé" in client.get(f"/boutique/videos/{day}").text
+    client.post(f"/boutique/videos/{day}/clips/0/supprimer", data={"csrf": tok})
+    assert not (out / "clips" / "scene_000.mp4").exists()

@@ -4,7 +4,8 @@ Piloté par Admin > Boutique > Réglages ; il relit tout chaque minute. Lancemen
 - auto_days + generate_at : création automatique certains jours (sans l'envoyer) ; sinon à la demande
   (bouton « Créer la vidéo maintenant »)
 - publish_at  : envoi en brouillon TikTok (si la validation est exigée : seulement une fois approuvée)
-- actions de l'admin : « Créer maintenant », « Envoyer maintenant », nouveau portrait du personnage
+- actions de l'admin : « Créer maintenant », « Envoyer maintenant », remontage avec les clips d'avatar parlant,
+  nouveau portrait du personnage
 Il rattrape une étape manquée au démarrage, réessaie après un échec et fait le ménage des anciens jours.
 Tout ce qu'il affiche est aussi écrit dans output/boutique/scheduler.log, lu par l'admin.
 """
@@ -92,6 +93,11 @@ def tick(now):
     st = store.day_status(day)
     f = st["flags"]
     if f["rejected"] or f["done"] or f["running"]:
+        return
+    # clips d'avatar parlant déposés dans l'admin : nouveau montage avec ces clips
+    if f["remix"] and st["video"]:
+        store.set_flag(day, "remix", False)
+        run(day, "remontage avec les clips du personnage", ["--remix", "--no-publish"], retries=0)
         return
     # création : à l'heure prévue (ou rattrapage), une seule série d'essais par jour
     auto = now.weekday() in store.auto_days(s)  # jour de création automatique (sinon : à la demande)

@@ -16,7 +16,7 @@
   {% if d.state == 'aucun produit' %}<p>Aucun produit prêt : <a href="/boutique/produits">ajoute un produit avec au moins une photo ou une vidéo</a>, puis clique sur « Créer la vidéo maintenant ».</p>
   {% elif not d.video and d.state == 'à créer' %}<p class="mute">Création : {{ schedule }}.{% if ready %} Prochain produit : « {{ ready.name }} ».{% else %} La file est vide : <a href="/boutique/produits">ajoute un produit</a>.{% endif %}</p>{% endif %}
   {% if d.video and bs.require_approval and not d.flags.approved and not d.flags.done and not d.flags.rejected %}<p><b>En attente de ta validation</b> : rien ne part tant que tu n'approuves pas.</p>{% endif %}
-  {{ m.day_block(d, csrf, settings) }}
+  {{ m.day_block(d, csrf, bs, plans) }}
 </div>
 <div class="grid">
   <div class="card"><h2>Programmation</h2>

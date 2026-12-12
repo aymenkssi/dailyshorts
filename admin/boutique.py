@@ -5,11 +5,14 @@ drapeaux que le planificateur de la boutique (conteneur « boutique ») lit chaq
 anti-CSRF et les en-têtes de sécurité sont ceux de admin/app.py.
 """
 import datetime as dt
+import io
 import shutil
+import zipfile
+from pathlib import Path
 from typing import List
 
 from fastapi import APIRouter, File, HTTPException, Request, UploadFile
-from fastapi.responses import FileResponse, HTMLResponse
+from fastapi.responses import FileResponse, HTMLResponse, Response
 
 from admin import app as core
 from boutique import persona, products, store
@@ -44,15 +47,100 @@ def log_tail(n=40):
 @router.get("", response_class=HTMLResponse)
 def dashboard(request: Request):
     recent = [store.day_status(d) for d in store.list_days(14)]
-    return page(request, "dashboard", d=store.day_status(today()), queue=products.queue()[:5],
+    return page(request, "dashboard", d=store.day_status(today()), plans=avatar_info(today()), queue=products.queue()[:5],
                 schedule=store.schedule_text(), n_photos=len(persona.photos()),
                 ready=products.next_ready(), recent=recent, log=log_tail(), has_ref=bool(persona.reference()),
                 tt_connected=(store.STATE / "tiktok_token.json").exists())
 
 
+CLIP_EXT = (".mp4", ".mov", ".webm", ".m4v")
+
+
+def avatar_info(day):
+    """Plans du personnage (d'après le kit préparé par le pipeline) et clips déjà déposés."""
+    out = store.day_dir(day)
+    plans = store.read(out / "kit" / "plans.json", [])
+    for p in plans:
+        p["clip"] = next((f"scene_{p['i']:03d}{e}" for e in CLIP_EXT if (out / "clips" / f"scene_{p['i']:03d}{e}").exists()), "")
+    return plans
+
+
 @router.get("/videos/{day}", response_class=HTMLResponse)
 def day_page(request: Request, day: str):
-    return page(request, "day", d=store.day_status(check_day(day)))
+    return page(request, "day", d=store.day_status(check_day(day)), plans=avatar_info(day))
+
+
+@router.get("/videos/{day}/kit.zip")
+def avatar_kit(day: str):
+    kit = store.day_dir(check_day(day)) / "kit"
+    if not (kit / "plans.json").exists():
+        raise HTTPException(404)
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
+        for f in sorted(kit.iterdir()):
+            if f.is_file() and f.name != "plans.json":
+                z.write(f, f.name)
+    return Response(buf.getvalue(), media_type="application/zip",
+                    headers={"Content-Disposition": f'attachment; filename="kit-avatar-{day}.zip"'})
+
+
+@router.post("/videos/{day}/clips")
+async def avatar_clips(request: Request, day: str):
+    check_day(day)
+    st = store.day_status(day)
+    home = "/boutique" if day == today() else f"/boutique/videos/{day}"
+    if st["flags"]["done"] or st["flags"]["running"]:
+        return core.back(home, "Impossible maintenant : vidéo déjà envoyée, ou création en cours.")
+    plans = {p["i"] for p in avatar_info(day)}
+    form = await request.form()
+    saved, errors = 0, []
+    clips = store.day_dir(day) / "clips"
+    for key, f in form.multi_items():
+        if not key.startswith("clip_") or not getattr(f, "filename", ""):
+            continue
+        try:
+            i = int(key[5:])
+            ext = Path(f.filename).suffix.lower()
+            if i not in plans:
+                raise ValueError("plan inconnu")
+            if ext not in CLIP_EXT:
+                raise ValueError("format non accepté (MP4, MOV, WEBM)")
+            clips.mkdir(parents=True, exist_ok=True)
+            for e in CLIP_EXT:  # un seul clip par plan
+                (clips / f"scene_{i:03d}{e}").unlink(missing_ok=True)
+            dest, size = clips / f"scene_{i:03d}{ext}", 0
+            with open(dest, "wb") as out:
+                while chunk := await f.read(1024 * 1024):
+                    size += len(chunk)
+                    if size > MAX_UPLOAD_MB * 1024 * 1024:
+                        out.close()
+                        dest.unlink(missing_ok=True)
+                        raise ValueError(f"fichier trop lourd (plus de {MAX_UPLOAD_MB} Mo)")
+                    out.write(chunk)
+            saved += 1
+        except ValueError as e:
+            errors.append(f"{f.filename} : {e}")
+        finally:
+            await f.close()
+    msg = f"{saved} clip(s) déposé(s)."
+    if saved:
+        store.set_flag(day, "remix")
+        store.set_flag(day, "approved", False)  # la vidéo change : à revoir avant l'envoi
+        msg += " Nouveau montage dans la minute (1 à 3 min) ; recharge la page ensuite."
+    if errors:
+        msg += " Refusé : " + " ; ".join(errors)
+    return core.back(home, msg)
+
+
+@router.post("/videos/{day}/clips/{i}/supprimer")
+def avatar_clip_remove(day: str, i: int):
+    check_day(day)
+    for e in CLIP_EXT:
+        (store.day_dir(day) / "clips" / f"scene_{i:03d}{e}").unlink(missing_ok=True)
+    store.set_flag(day, "remix")
+    store.set_flag(day, "approved", False)
+    return core.back("/boutique" if day == today() else f"/boutique/videos/{day}",
+                     "Clip retiré : nouveau montage dans la minute.")
 
 
 @router.get("/media/{day}.mp4")

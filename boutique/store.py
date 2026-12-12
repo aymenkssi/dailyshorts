@@ -141,7 +141,7 @@ def apply_env():
 
 
 # ---------- État d'une journée ----------
-FLAGS = ("approved", "rejected", "publish_now", "generate_now", "done", "failed", "running", "gen_tried", "no_product")
+FLAGS = ("approved", "rejected", "publish_now", "generate_now", "remix", "done", "failed", "running", "gen_tried", "no_product")
 
 
 def valid_day(day):

@@ -63,6 +63,24 @@ def test_main_produces_video(tmp_state, monkeypatch):
     assert st["script"]["product_name"] == "Lampe pliante"
     assert "Image virtuelle" in st["script"]["caption_full"]
     assert products.get(pid)["status"] == "utilisé"
+    # kit pour l'avatar parlant : image + extrait de voix de chaque plan du personnage
+    out = store.day_dir("2026-12-12")
+    plans = json.loads((out / "kit" / "plans.json").read_text())
+    assert [p["i"] for p in plans] == [0, 3]
+    for p in plans:
+        assert (out / "kit" / f"plan_{p['n']:02d}_audio.mp3").stat().st_size > 0
+        assert (out / "kit" / f"plan_{p['n']:02d}_image.jpg").exists()
+    assert "Higgsfield" in (out / "kit" / "LISEZMOI.txt").read_text()
+    # un clip d'avatar parlant déposé pour le plan 1 : nouveau montage avec ce clip
+    (out / "clips").mkdir()
+    subprocess.run(["ffmpeg", "-y", "-v", "error", "-f", "lavfi", "-i", "testsrc=size=1280x720:rate=25",
+                    "-t", "1", "-pix_fmt", "yuv420p", str(out / "clips" / "scene_000.mp4")], check=True)
+    before = (out / "final.mp4").stat().st_mtime
+    monkeypatch.setattr("sys.argv", ["boutique.main", "--date", "2026-12-12", "--remix", "--no-publish"])
+    with pytest.raises(SystemExit) as e:
+        main.main()
+    assert e.value.code == 0
+    assert (out / "shots" / "clip_000.mp4").exists() and (out / "final.mp4").stat().st_mtime > before
     # le lendemain : plus de produit prêt -> pas de vidéo, état « aucun produit »
     monkeypatch.setattr("sys.argv", ["boutique.main", "--date", "2026-12-13", "--no-publish"])
     with pytest.raises(SystemExit) as e:

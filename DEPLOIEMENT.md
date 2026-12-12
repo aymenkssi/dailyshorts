@@ -456,6 +456,8 @@ Puis dans l'admin, onglet **Boutique** :
 1. **Personnage** : dépose l'image de ton personnage (et éventuellement quelques variantes, verticales de préférence). La première devient le portrait de référence ; en mode « Mes images », ce sont elles qui apparaissent dans toutes les vidéos.
 2. **Produits** : ajoute un produit (fiche recopiée du vendeur) avec tes photos et vidéos de l'échantillon.
 3. **Vidéo du jour** : « Créer la vidéo maintenant », puis regarde le résultat (5 à 15 minutes).
+   Pour que le personnage parle vraiment : « Télécharge le kit » sous la vidéo, génère les clips dans Higgsfield
+   (image + audio de chaque plan), dépose-les, puis « Remonter la vidéo avec ces clips ».
 4. **Réglages** : « Connecter le compte TikTok de la boutique ». Sur l'écran de TikTok, vérifie que tu es connecté
    avec le compte de la boutique (pas celui de la chaîne) avant d'autoriser. Même app TikTok, même adresse de retour.
    Coche ensuite « Envoyer en brouillon dans ma boîte TikTok ».
