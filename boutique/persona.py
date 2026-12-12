@@ -1,8 +1,9 @@
 """Le personnage virtuel qui présente les produits : sa fiche et son portrait de référence.
 
-state/persona.json   : nom, apparence fixe, style d'image, ton
-state/persona/ref.jpg : portrait de référence (généré une fois, réutilisé dans toutes les images pour garder
-                        le même visage d'une vidéo à l'autre ; à régénérer seulement si tu changes l'apparence)
+state/boutique/persona.json      : nom, apparence fixe, style d'image, ton, mode des images
+state/boutique/persona/ref.jpg   : portrait de référence (ton image déposée dans l'admin, ou généré une fois)
+state/boutique/persona/photos/   : tes images du personnage, utilisées telles quelles dans les vidéos (mode
+                                   « photos ») : le visage est alors exactement le même dans toutes les vidéos
 """
 from pathlib import Path
 
@@ -11,6 +12,9 @@ from boutique import store
 FILE = store.STATE / "persona.json"
 DIR = store.STATE / "persona"
 REF = DIR / "ref.jpg"
+PHOTO_EXT = {".jpg", ".jpeg", ".png", ".webp"}
+MODES = {"photos": "Mes images (visage identique dans toutes les vidéos)",
+         "ia": "Images générées par l'IA à partir du portrait (plus de variété, visage proche)"}
 
 STYLES = {
     # style : description envoyée au générateur d'images. Les styles non photo font tout de suite comprendre
@@ -30,6 +34,7 @@ DEFAULT = {
     "place": "bright modern apartment living room with plants and soft daylight",
     "style": "3d",
     "tone": "enthousiaste mais honnête, phrases courtes, tutoiement, comme une amie qui donne un bon plan",
+    "mode": "photos",
 }
 
 
@@ -37,6 +42,8 @@ def get():
     p = {**DEFAULT, **store.read(FILE, {})}
     if p["style"] not in STYLES:
         p["style"] = DEFAULT["style"]
+    if p.get("mode") not in MODES:
+        p["mode"] = DEFAULT["mode"]
     return p
 
 
@@ -50,6 +57,8 @@ def save(data):
             p[k] = v
     if data.get("style") in STYLES:
         p["style"] = data["style"]
+    if data.get("mode") in MODES:
+        p["mode"] = data["mode"]
     store.write(FILE, p)
     return p
 
@@ -99,3 +108,79 @@ def make_reference(force=False):
 
 def reference():
     return REF if Path(REF).exists() else None
+
+
+# ---------- Tes images du personnage ----------
+def photos_dir():
+    return DIR / "photos"
+
+
+def photos():
+    d = photos_dir()
+    if not d.exists():
+        return []
+    return sorted(f.name for f in d.iterdir() if f.suffix.lower() in PHOTO_EXT and not f.name.startswith("."))
+
+
+def photo_path(name):
+    if "/" in name or "\\" in name or name.startswith("."):
+        raise ValueError("nom de fichier invalide")
+    f = photos_dir() / name
+    if not f.is_file():
+        raise FileNotFoundError(name)
+    return f
+
+
+def _load(fileobj, max_bytes):
+    from PIL import Image, ImageOps
+    data = fileobj.read(max_bytes + 1)
+    if len(data) > max_bytes:
+        raise ValueError(f"image trop lourde (plus de {max_bytes // 1024 // 1024} Mo)")
+    import io
+    try:
+        im = ImageOps.exif_transpose(Image.open(io.BytesIO(data))).convert("RGB")
+    except Exception:  # noqa: BLE001
+        raise ValueError("ce fichier n'est pas une image lisible (JPG, PNG ou WEBP)")
+    if min(im.size) < 400:
+        raise ValueError("image trop petite (400 px minimum de côté)")
+    return im
+
+
+def add_photo(filename, fileobj, max_bytes=25 * 1024 * 1024):
+    """Ajoute une image du personnage (réenregistrée en JPEG, 2 000 px au plus : aucune donnée cachée gardée)."""
+    from pathlib import Path as _P
+    if _P(filename or "").suffix.lower() not in PHOTO_EXT:
+        raise ValueError("format non accepté : JPG, PNG ou WEBP")
+    im = _load(fileobj, max_bytes)
+    im.thumbnail((2000, 2000))
+    d = photos_dir()
+    d.mkdir(parents=True, exist_ok=True)
+    n = len(photos()) + 1
+    while (d / f"{n:02d}.jpg").exists():
+        n += 1
+    dest = d / f"{n:02d}.jpg"
+    im.save(dest, quality=93)
+    return dest.name
+
+
+def remove_photo(name):
+    photo_path(name).unlink()
+
+
+def set_reference_from_photo(name):
+    """Fait d'une de tes images le portrait de référence (aperçu entier + carré autour du visage pour FLUX.2)."""
+    from PIL import Image
+    im = Image.open(photo_path(name)).convert("RGB")
+    DIR.mkdir(parents=True, exist_ok=True)
+    im.save(DIR / "ref_preview.jpg", quality=92)
+    w, h = im.size
+    side = min(w, h)
+    # le visage est en général dans le haut et au centre de l'image : carré centré horizontalement, calé en haut
+    # (en paysage), ou un peu sous le haut (en portrait)
+    left = (w - side) // 2
+    top = 0 if w >= h else min(h - side, int(h * 0.05))
+    im.crop((left, top, left + side, top + side)).resize((496, 496), Image.LANCZOS).save(REF, quality=92)
+    p = get()
+    p["ref_photo"] = name
+    store.write(FILE, p)
+    return REF

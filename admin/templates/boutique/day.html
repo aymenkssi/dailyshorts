@@ -9,7 +9,7 @@
   <a href="/boutique/journal" class="{{ 'on' if active == 'boutique/journal' }}">Journal</a>
 </nav>
 <h1>{{ d.day }} {{ m.state(d.state) }}</h1>
-<div class="card">{{ m.day_block(d, csrf, settings) }}</div>
+<div class="card">{{ m.day_block(d, csrf, bs, plans) }}</div>
 {% if d.script.scenes %}<div class="card" style="margin-top:16px"><h2>Script</h2><div class="script">
 {% for s in d.script.scenes %}<p><span class="pill">{{ 'Personnage' if s.type == 'persona' else 'Produit · ' ~ d.script.media[s.media] }}</span> {{ s.narration }}</p>{% endfor %}
 </div></div>{% endif %}

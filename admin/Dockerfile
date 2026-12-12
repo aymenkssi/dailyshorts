@@ -2,7 +2,7 @@
 FROM python:3.11-slim
 
 ENV PYTHONUNBUFFERED=1 PIP_NO_CACHE_DIR=1 TZ=Europe/Paris
-RUN pip install "fastapi>=0.115" "uvicorn>=0.30" "jinja2>=3.1" "python-multipart>=0.0.9" "requests>=2.31" tzdata
+RUN pip install "fastapi>=0.115" "uvicorn>=0.30" "jinja2>=3.1" "python-multipart>=0.0.9" "requests>=2.31" "Pillow>=10.0" tzdata
 
 WORKDIR /app
 COPY shorts/__init__.py shorts/store.py ./shorts/

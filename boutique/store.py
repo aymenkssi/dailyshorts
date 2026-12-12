@@ -22,6 +22,8 @@ VOICES = "ff_siwis,af_heart,af_bella,af_nicole,af_sarah,af_sky,bf_emma,bf_isabel
 # clé -> (variable d'environnement, valeur par défaut, type). Préfixe BOUTIQUE_ : le .env est partagé avec
 # la chaîne d'histoires, dont les GENERATE_AT, KOKORO_VOICE… ne doivent pas s'appliquer ici.
 SCHEMA = {
+    # jours de création automatique (0 = lundi … 6 = dimanche) ; vide = à la demande seulement
+    "auto_days": ("BOUTIQUE_AUTO_DAYS", "", "days"),
     "generate_at": ("BOUTIQUE_GENERATE_AT", "06:00", "time"),
     "publish_at": ("BOUTIQUE_PUBLISH_AT", "12:00", "time"),
     "require_approval": ("BOUTIQUE_REQUIRE_APPROVAL", True, "bool"),
@@ -64,6 +66,12 @@ def _coerce(key, value):
         v = int(float(value))
     elif kind == "float":
         v = float(value)
+    elif kind == "days":
+        items = value if isinstance(value, (list, tuple)) else str(value).replace(" ", "").split(",")
+        days = sorted({int(x) for x in items if str(x).strip() != ""})
+        if any(not 0 <= d <= 6 for d in days):
+            raise ValueError(f"{key} : jour invalide")
+        return ",".join(map(str, days))
     elif kind == "time":
         v = str(value).strip()
         if not TIME_RE.match(v):
@@ -97,6 +105,24 @@ def get_settings():
     return out
 
 
+DAY_NAMES = ["lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche"]
+
+
+def auto_days(s=None):
+    """Jours de création automatique (liste d'entiers, 0 = lundi) ; vide = à la demande."""
+    s = s or get_settings()
+    return [int(d) for d in s["auto_days"].split(",") if d != ""]
+
+
+def schedule_text(s=None):
+    s = s or get_settings()
+    days = auto_days(s)
+    if not days:
+        return "à la demande"
+    names = "tous les jours" if len(days) == 7 else ", ".join(DAY_NAMES[d] for d in days)
+    return f"{names} à {s['generate_at']}"
+
+
 def save_settings(values):
     """Valide et enregistre ; lève ValueError avec un message lisible si une valeur est refusée."""
     current = read(SETTINGS_FILE, {})
@@ -115,7 +141,7 @@ def apply_env():
 
 
 # ---------- État d'une journée ----------
-FLAGS = ("approved", "rejected", "publish_now", "generate_now", "done", "failed", "running", "gen_tried", "no_product")
+FLAGS = ("approved", "rejected", "publish_now", "generate_now", "remix", "done", "failed", "running", "gen_tried", "no_product")
 
 
 def valid_day(day):

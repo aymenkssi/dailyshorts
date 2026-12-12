@@ -63,8 +63,43 @@ def test_main_produces_video(tmp_state, monkeypatch):
     assert st["script"]["product_name"] == "Lampe pliante"
     assert "Image virtuelle" in st["script"]["caption_full"]
     assert products.get(pid)["status"] == "utilisé"
+    # kit pour l'avatar parlant : image + extrait de voix de chaque plan du personnage
+    out = store.day_dir("2026-12-12")
+    plans = json.loads((out / "kit" / "plans.json").read_text())
+    assert [p["i"] for p in plans] == [0, 3]
+    for p in plans:
+        assert (out / "kit" / f"plan_{p['n']:02d}_audio.mp3").stat().st_size > 0
+        assert (out / "kit" / f"plan_{p['n']:02d}_image.jpg").exists()
+    assert "Higgsfield" in (out / "kit" / "LISEZMOI.txt").read_text()
+    # un clip d'avatar parlant déposé pour le plan 1 : nouveau montage avec ce clip
+    (out / "clips").mkdir()
+    subprocess.run(["ffmpeg", "-y", "-v", "error", "-f", "lavfi", "-i", "testsrc=size=1280x720:rate=25",
+                    "-t", "1", "-pix_fmt", "yuv420p", str(out / "clips" / "scene_000.mp4")], check=True)
+    before = (out / "final.mp4").stat().st_mtime
+    monkeypatch.setattr("sys.argv", ["boutique.main", "--date", "2026-12-12", "--remix", "--no-publish"])
+    with pytest.raises(SystemExit) as e:
+        main.main()
+    assert e.value.code == 0
+    assert (out / "shots" / "clip_000.mp4").exists() and (out / "final.mp4").stat().st_mtime > before
     # le lendemain : plus de produit prêt -> pas de vidéo, état « aucun produit »
     monkeypatch.setattr("sys.argv", ["boutique.main", "--date", "2026-12-13", "--no-publish"])
     with pytest.raises(SystemExit) as e:
         main.main()
     assert e.value.code == 0 and store.day_status("2026-12-13")["state"] == "aucun produit"
+
+
+def test_persona_photos_mode_uses_own_images(tmp_state, monkeypatch):
+    """Mode « photos » : tes images du personnage sont utilisées telles quelles, aucune image n'est générée."""
+    from boutique import editing, main, persona
+    from shorts import media_gen as images
+    buf = io.BytesIO()
+    Image.new("RGB", (1200, 655), (180, 140, 120)).save(buf, "JPEG")
+    buf.seek(0)
+    persona.add_photo("lina.jpg", buf)
+    monkeypatch.setattr(images, "generate_images", lambda *a, **k: (_ for _ in ()).throw(AssertionError("pas d'IA")))
+    sc = {"scenes": [{"type": "persona", "shot": "x"}, {"type": "product", "media": 0}, {"type": "persona", "shot": "y"}]}
+    out = tmp_state / "output" / "boutique" / "2026-12-12"
+    out.mkdir(parents=True)
+    imgs, flat = main.persona_images(sc, out)
+    assert set(imgs) == {0, 2} and flat == {0, 2}      # paysage : posée entière sur fond flou
+    assert Image.open(imgs[0]).size == (editing.SHOP.w, editing.SHOP.h)

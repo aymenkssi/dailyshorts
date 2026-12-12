@@ -95,11 +95,16 @@ def is_video(path):
     return Path(path).suffix.lower() in VIDEO_EXT
 
 
-def fit_on_blur(img_path, out, L, margin=0.06):
-    """Photo du produit posée entière au centre du cadre vertical, sur un agrandissement flou d'elle-même :
-    rien n'est rogné, quel que soit le format de la photo."""
+def fit_on_blur(img_path, out, L, margin=0.06, crop_ratio=None):
+    """Photo posée entière au centre du cadre vertical, sur un agrandissement flou d'elle-même : rien n'est
+    rogné, quel que soit le format de la photo. crop_ratio (largeur/hauteur) : recadre d'abord une image plus
+    large que ce rapport, autour de son centre (personnage d'une image en paysage)."""
     from PIL import ImageFilter, ImageOps
     src = ImageOps.exif_transpose(Image.open(img_path)).convert("RGB")
+    if crop_ratio and src.width / src.height > crop_ratio:
+        w = round(src.height * crop_ratio)
+        left = (src.width - w) // 2
+        src = src.crop((left, 0, left + w, src.height))
     bg = ImageOps.fit(src, (L.w, L.h), Image.LANCZOS).filter(ImageFilter.GaussianBlur(L.w / 22))
     bg = Image.blend(bg, Image.new("RGB", bg.size, (12, 10, 20)), 0.35)
     maxw, maxh = L.w * (1 - 2 * margin), L.h * 0.62
@@ -111,13 +116,16 @@ def fit_on_blur(img_path, out, L, margin=0.06):
     return Path(out)
 
 
-def fit_clip(video_path, dur, out, L):
-    """Vidéo du produit mise au format vertical : entière sur un fond flou si elle n'est pas verticale, sans
-    le son, ralentie au plus de 1,5× puis figée sur sa dernière image si elle est plus courte que le plan."""
+def fit_clip(video_path, dur, out, L, slow=True, crop_ratio=None):
+    """Vidéo mise au format vertical : entière sur un fond flou si elle n'est pas verticale, sans le son, puis
+    figée sur sa dernière image si elle est plus courte que le plan. slow : la ralentir d'abord (1,5× au plus) ;
+    à couper pour un avatar parlant, dont les lèvres doivent rester calées sur la voix.
+    crop_ratio (largeur/hauteur) : recadre d'abord une vidéo plus large autour de son centre."""
     W, H = L.w, L.h
     src_dur = max(0.1, media_duration(video_path))
-    slow = min(1.5, max(1.0, dur / src_dur))
-    vf = (f"[0:v]setpts={slow:.4f}*PTS,fps={FPS},split[a][b];"
+    k = min(1.5, max(1.0, dur / src_dur)) if slow else 1.0
+    crop = f"crop='min(iw,ih*{crop_ratio:.4f})':ih," if crop_ratio else ""
+    vf = (f"[0:v]{crop}setpts={k:.4f}*PTS,fps={FPS},split[a][b];"
           f"[a]scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H},boxblur=40:2,eq=brightness=-0.06[bg];"
           f"[b]scale={W}:{H}:force_original_aspect_ratio=decrease[fg];"
           f"[bg][fg]overlay=(W-w)/2:'if(gte(h,H*0.8),(H-h)/2,max(H*0.08,H*0.40-h/2))',tpad=stop_mode=clone:stop_duration={dur:.3f},format=yuv420p[v]")
@@ -183,7 +191,8 @@ def badge(L, text, out, fill=(0, 0, 0, 150), size=None):
 def assemble(scenes, images, voice, words, out_dir, music_dir=None, music_volume=0.1, layout=SHOP,
              particles=False, parallax=True, title=None, flat=(), disclosure=None, cta_text=None):
     """images[i] : image ou vidéo (déjà au format) du plan i. disclosure : mention affichée en haut pendant
-    toute la vidéo (« Image virtuelle · Collaboration commerciale ») ; cta_text : bandeau pendant le dernier plan."""
+    toute la vidéo (« Image virtuelle · Collaboration commerciale ») ; cta_text : bandeau pendant le dernier plan,
+    juste au-dessus des sous-titres (sous le visage du personnage)."""
     L = layout
     out_dir = Path(out_dir)
     audio_dur = media_duration(voice)
@@ -227,7 +236,7 @@ def assemble(scenes, images, voice, words, out_dir, music_dir=None, music_volume
         a, b = timings[-1]
         cmd += ["-loop", "1", "-framerate", str(FPS), "-t", f"{total:.3f}", "-i", str(png)]
         fc += (f"[{nin}:v]format=rgba,fade=t=in:st={a:.2f}:d=0.4:alpha=1[ct];"
-               f"[{last}][ct]overlay={(L.w - bw) // 2}:{int(L.h * 0.30)}:enable='between(t,{a:.2f},{b:.2f})'[oc];")
+               f"[{last}][ct]overlay={(L.w - bw) // 2}:{int(L.h * 0.52)}:enable='between(t,{a:.2f},{b:.2f})'[oc];")
         last, nin = "oc", nin + 1
     if title:  # titre en gros sur la 1re seconde : sert de couverture
         card = out_dir / "title.png"

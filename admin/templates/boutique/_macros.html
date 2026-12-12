@@ -8,7 +8,7 @@
 <input type="hidden" name="csrf" value="{{ csrf }}"><button class="{{ cls }}">{{ label }}</button></form>
 {%- endmacro %}
 
-{% macro day_block(d, csrf, settings) -%}
+{% macro day_block(d, csrf, bs, plans=[]) -%}
 {% if d.video %}
 <div class="players shop">
   <div><video controls preload="metadata" src="/boutique/media/{{ d.day }}.mp4"></video></div>
@@ -29,6 +29,21 @@
 <li>« Ajouter un lien » → Produits → choisis ce produit dans ta vitrine affiliée.</li>
 <li>Plus d'options → active « Divulgation du contenu commercial » et l'étiquette « Contenu généré par l'IA ».</li>
 <li>Publie.</li></ol></div>{% endif %}
+{% if plans and not d.flags.done %}
+<div class="card" style="margin-top:12px;background:var(--bg)"><h2>Avatar parlant (Higgsfield)</h2>
+{% if d.flags.remix %}<p><b>Nouveau montage en cours…</b> recharge la page dans une à trois minutes.</p>{% endif %}
+<ol class="small" style="margin:0 0 10px;padding-left:20px">
+<li><a href="/boutique/videos/{{ d.day }}/kit.zip">Télécharge le kit</a> : pour chaque plan, l'image du personnage et sa voix (mode d'emploi inclus).</li>
+<li>Dans Higgsfield, génère l'avatar parlant (image + audio) des plans que tu veux, en commençant par l'accroche.</li>
+<li>Dépose les clips ci-dessous, puis « Remonter la vidéo ». Les plans sans clip restent comme avant.</li></ol>
+<form method="post" action="/boutique/videos/{{ d.day }}/clips?csrf={{ csrf }}" enctype="multipart/form-data">
+<div class="scroll"><table><tr><th>Plan</th><th>Texte</th><th>Clip</th></tr>
+{% for p in plans %}<tr><td>{{ '%02d'|format(p.n) }}<br><span class="mute small">{{ p.duration }} s</span></td><td class="small">{{ p.narration }}</td>
+<td>{% if p.clip %}<span class="pill ok">clip déposé</span><br>{% endif %}<input type="file" name="clip_{{ p.i }}" accept="video/mp4,video/quicktime,video/webm"></td></tr>{% endfor %}
+</table></div>
+<div class="actions"><button class="primary">Remonter la vidéo avec ces clips</button></div></form>
+{% for p in plans if p.clip %}<form method="post" action="/boutique/videos/{{ d.day }}/clips/{{ p.i }}/supprimer" style="display:inline-block;margin:6px 6px 0 0"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="mini">Retirer le clip du plan {{ '%02d'|format(p.n) }}</button></form>{% endfor %}
+</div>{% endif %}
 {% endif %}
 <div class="actions">
 {% if d.flags.running %}<span class="mute">Création ou envoi en cours…</span>

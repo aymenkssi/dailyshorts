@@ -10,18 +10,18 @@
 </nav>
 <h1>Boutique <span class="mute small">· vidéo produit du jour, présentée par le personnage virtuel</span></h1>
 {% if bs.publish_tiktok and not tt_connected %}<div class="flash">L'envoi TikTok est activé mais le compte de la boutique n'est pas connecté : <a href="/boutique/reglages">connecte-le</a>.</div>{% endif %}
-{% if not has_ref %}<div class="flash">Le personnage n'a pas encore de portrait de référence : <a href="/boutique/personnage">crée-le</a> pour garder le même visage dans toutes les vidéos.</div>{% endif %}
+{% if not n_photos %}<div class="flash">Dépose l'image de ton personnage dans <a href="/boutique/personnage">Personnage</a> : elle sera utilisée dans toutes les vidéos (même visage partout).</div>{% endif %}
 <div class="card" style="margin-bottom:16px">
   <h2>Aujourd'hui — {{ d.day }} {{ m.state(d.state) }}</h2>
   {% if d.state == 'aucun produit' %}<p>Aucun produit prêt : <a href="/boutique/produits">ajoute un produit avec au moins une photo ou une vidéo</a>, puis clique sur « Créer la vidéo maintenant ».</p>
-  {% elif not d.video and d.state == 'à créer' %}<p class="mute">Création prévue à {{ bs.generate_at }}{% if ready %} avec « {{ ready.name }} »{% else %} — mais la file est vide{% endif %}.</p>{% endif %}
+  {% elif not d.video and d.state == 'à créer' %}<p class="mute">Création : {{ schedule }}.{% if ready %} Prochain produit : « {{ ready.name }} ».{% else %} La file est vide : <a href="/boutique/produits">ajoute un produit</a>.{% endif %}</p>{% endif %}
   {% if d.video and bs.require_approval and not d.flags.approved and not d.flags.done and not d.flags.rejected %}<p><b>En attente de ta validation</b> : rien ne part tant que tu n'approuves pas.</p>{% endif %}
-  {{ m.day_block(d, csrf, settings) }}
+  {{ m.day_block(d, csrf, bs, plans) }}
 </div>
 <div class="grid">
   <div class="card"><h2>Programmation</h2>
     <div class="kpis">
-      <div class="kpi"><span>Création</span><b>{{ bs.generate_at }}</b></div>
+      <div class="kpi"><span>Création</span><b>{{ schedule }}</b></div>
       <div class="kpi"><span>Brouillon TikTok</span><b>{{ bs.publish_at if bs.publish_tiktok else 'coupé' }}</b></div>
       <div class="kpi"><span>Validation</span><b>{{ 'exigée' if bs.require_approval else 'non' }}</b></div>
     </div>

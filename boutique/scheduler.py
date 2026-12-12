@@ -1,9 +1,11 @@
 """Planificateur de la boutique (conteneur « boutique », à côté de celui de la chaîne d'histoires).
 Piloté par Admin > Boutique > Réglages ; il relit tout chaque minute. Lancement : python -m boutique.scheduler
 
-- generate_at : création de la vidéo du jour (sans l'envoyer)
+- auto_days + generate_at : création automatique certains jours (sans l'envoyer) ; sinon à la demande
+  (bouton « Créer la vidéo maintenant »)
 - publish_at  : envoi en brouillon TikTok (si la validation est exigée : seulement une fois approuvée)
-- actions de l'admin : « Créer maintenant », « Envoyer maintenant », nouveau portrait du personnage
+- actions de l'admin : « Créer maintenant », « Envoyer maintenant », remontage avec les clips d'avatar parlant,
+  nouveau portrait du personnage
 Il rattrape une étape manquée au démarrage, réessaie après un échec et fait le ménage des anciens jours.
 Tout ce qu'il affiche est aussi écrit dans output/boutique/scheduler.log, lu par l'admin.
 """
@@ -92,8 +94,14 @@ def tick(now):
     f = st["flags"]
     if f["rejected"] or f["done"] or f["running"]:
         return
+    # clips d'avatar parlant déposés dans l'admin : nouveau montage avec ces clips
+    if f["remix"] and st["video"]:
+        store.set_flag(day, "remix", False)
+        run(day, "remontage avec les clips du personnage", ["--remix", "--no-publish"], retries=0)
+        return
     # création : à l'heure prévue (ou rattrapage), une seule série d'essais par jour
-    if not st["video"] and (f["generate_now"] or (not f["gen_tried"] and now >= at(s["generate_at"]))):
+    auto = now.weekday() in store.auto_days(s)  # jour de création automatique (sinon : à la demande)
+    if not st["video"] and (f["generate_now"] or (auto and not f["gen_tried"] and now >= at(s["generate_at"]))):
         store.set_flag(day, "generate_now", False)
         store.set_flag(day, "gen_tried")
         run(day, "création", ["--no-publish"])
