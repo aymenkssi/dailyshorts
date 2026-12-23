@@ -32,17 +32,12 @@ SCHEMA = {
     "publish_at_instagram_short": ("PUBLISH_AT_INSTAGRAM_SHORT", "", "timeopt"),
     "publish_at_tiktok_short": ("PUBLISH_AT_TIKTOK_SHORT", "", "timeopt"),
     "publish_at_facebook_short": ("PUBLISH_AT_FACEBOOK_SHORT", "", "timeopt"),
-    "daily_infographic": ("DAILY_INFOGRAPHIC", False, "bool"),
-    "infographic_at": ("INFOGRAPHIC_AT", "18:00", "time"),
     "info_ai": ("INFO_AI", True, "bool"),
     "info_usa": ("INFO_USA", True, "bool"),
     "info_europe": ("INFO_EUROPE", True, "bool"),
     "info_world": ("INFO_WORLD", True, "bool"),
     "info_china": ("INFO_CHINA", True, "bool"),
     "info_americas": ("INFO_AMERICAS", True, "bool"),
-    "send_instagram_image": ("SEND_INSTAGRAM_IMAGE", True, "bool"),
-    "send_facebook_image": ("SEND_FACEBOOK_IMAGE", True, "bool"),
-    "send_tiktok_image": ("SEND_TIKTOK_IMAGE", True, "bool"),
     "subscribe_cta": ("SUBSCRIBE_CTA", True, "bool"),
     "long_seconds": ("LONG_SECONDS", 240, "int"),
     "short_seconds": ("SHORT_SECONDS", 40, "int"),
@@ -89,6 +84,8 @@ SCHEMA = {
     "markets_news_approval": ("MARKETS_NEWS_APPROVAL", False, "bool"),
     "markets_news_link": ("MARKETS_NEWS_LINK", True, "bool"),
     "markets_earnings": ("MARKETS_EARNINGS", True, "bool"),
+    "markets_info": ("MARKETS_INFO", True, "bool"),  # infographie États-Unis / monde, le samedi
+    "markets_info_at": ("MARKETS_INFO_AT", "11:00", "time"),  # heure de New York
 }
 LIMITS = {"recap_seconds": (120, 600), "long_seconds": (60, 600), "short_seconds": (15, 90), "news_short_seconds": (30, 120), "music_volume": (0.0, 1.0), "markets_news_max": (0, 10), "markets_news_min_score": (5, 10)}
 

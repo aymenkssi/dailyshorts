@@ -150,4 +150,22 @@ if TODAY.weekday() < 5:
     check("planificateur : pas de doublon", len(Q.posts()) == n)
 else:
     check("planificateur : rien le week-end", not done)
+
+# 9. infographie statistique du samedi (données Census simulées), même moteur et même style
+import json  # noqa: E402
+from shorts import infographic as INF  # noqa: E402
+geo = json.loads((ROOT / "assets" / "us_states.json").read_text())
+vals = {k: random.uniform(55000, 110000) for k in geo}
+INF.census_fetch = lambda d: (2024, vals)
+store.save_settings({"info_europe": False, "info_world": False, "info_china": False, "info_americas": False})  # pas de réseau : États-Unis seulement
+R.I.ai_texts = I_ai if False else (lambda ds, b: None)
+INF.ai_texts = lambda ds, b: None
+post = R.make_info("2026-12-26", C.OUT / "info" / "t")
+from PIL import Image  # noqa: E402
+check("infographie : image 1440x1800", Image.open(post["jpg"]).size == (1440, 1800))
+check("infographie : texte sans emoji de médaille", "\U0001F947" not in post["text"] and "#" in post["text"])
+Q.push_command("info")
+n = len(Q.posts())
+S.tick()
+check("infographie : commande de l'admin publiée (mode test)", len(Q.posts()) == n + 1 and Q.posts()[-1]["kind"] == "info")
 print(f"\n{ok} contrôles réussis")

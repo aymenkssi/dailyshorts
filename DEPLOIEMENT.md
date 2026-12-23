@@ -417,9 +417,9 @@ L'image est gardée dans `state/news_intro.jpg`. Elle ne s'applique qu'aux vidé
 
 Page d'une journée (Vidéos > date) : boutons « Envoyer le Short » et « Envoyer la vidéo longue » par plateforme, valables aussi pour les jours passés (tant que les fichiers sont gardés : `KEEP_OUTPUT_DAYS`, 30 par défaut).
 
-## Infographie quotidienne (monde, avec accent Amériques / Europe / Chine)
+## Infographie statistique (monde, avec accent Amériques / Europe / Chine)
 
-Chaque jour, un classement en anglais avec la source en bas de l'image. Les zones tournent dans un cycle fixe
+Une fois par semaine, un classement en anglais avec la source en bas de l'image. Les zones tournent dans un cycle fixe
 (États-Unis → Europe → Monde → Chine vs le monde → Amériques ; zones activables dans Réglages) :
 - **États-Unis** : U.S. Census Bureau, American Community Survey 5 ans (**clé gratuite obligatoire** :
   https://api.census.gov/data/key_signup.html, dans `.env` : `CENSUS_API_KEY=...`), 25 jeux de données, 51 États.
@@ -429,17 +429,13 @@ Une IA (Claude, sinon FreeLLMAPI) rédige l'accroche de la légende et la phrase
 Aucune donnée n'est inventée : chaque jeu est téléchargé, vérifié (nombre de pays, valeurs plausibles) puis dessiné ;
 s'il est indisponible, un autre jeu, puis une autre zone, est essayé.
 
-1. Réglages > « Infographie quotidienne » : activer, choisir l'heure et les plateformes (Instagram, Facebook, TikTok).
-   La plateforme doit aussi être active dans « Publication ».
-2. **Avant la première fois**, vérifier les données depuis le VPS :
-   `docker compose exec shorts python -m shorts.infographic --check` (une ligne par jeu de données, haut et bas, y compris le rang de la Chine).
-3. Le tableau de bord montre l'image du jour et un bouton « Créer et publier maintenant » / « Relancer la publication ».
-4. Un seul essai automatique par jour ; en cas d'échec, utiliser le bouton. Résultats : `output/infographic/<jour>/`.
+**Depuis la fusion, ces infographies ne sont plus générées par le conteneur des vidéos** : l'ancienne publication quotidienne (Instagram, Facebook, TikTok) est supprimée. Elles sont créées par le service **Marchés**, **le samedi** (heure de New York réglable), dans le même style que les classements boursiers (1440 × 1800), et publiées sur la Page Closing Ranks uniquement.
 
-TikTok : l'API n'accepte les photos que par adresse (PULL_FROM_URL) ; le domaine qui sert les fichiers publics
-(`PUBLIC_VIDEO_BASE_URL`) doit être vérifié dans le portail TikTok (Manage URL properties). Sinon l'envoi TikTok
-échoue avec un message explicite, sans bloquer Instagram et Facebook.
-Fond de carte : us-atlas (ISC), géométries Albers avec l'Alaska et Hawaï en encart.
+1. Réglages > « Marchés » : case « Samedi : une infographie statistique », heure, zones en rotation (une par samedi) et texte IA.
+2. **Avant la première fois**, vérifier les données depuis le VPS :
+   `docker compose run --rm markets python -m shorts.infographic --check` (une ligne par jeu de données, haut et bas, y compris le rang de la Chine). `CENSUS_API_KEY` reste dans `.env`.
+3. Page Marchés de l'admin : bouton « Infographie USA / monde » pour en créer une tout de suite. En mode test, l'image est enregistrée dans `output/markets/test/`.
+4. Trois essais automatiques espacés de 20 minutes ; résultats dans la page Marchés et `output/markets/info/<jour>/`.
 
 ## Boutique (vidéos produit TikTok Shop)
 
@@ -478,3 +474,6 @@ Garde-fous des textes d'actualité (appliqués par le code, pas par l'IA) : aucu
 
 À vérifier avant de monétiser : les conditions d'usage de l'offre FMP choisie (l'offre gratuite peut exclure un usage commercial) ; le programme de monétisation Facebook (sur invitation) et ses règles sur les contenus répétitifs/non originaux.
 Programme : lundi hausses de la semaine, mardi capitalisations, mercredi baisses, jeudi secteurs, vendredi secteurs de la semaine + Magnificent 7. Pas de classement les jours fériés (données non datées du jour).
+
+### Style graphique (charte Closing Ranks)
+Tous les classements (bourse, États, pays) sont dessinés par `shorts/chart2.py` : 1440 × 1800, fond papier, titre Archivo Black avec le dernier mot dans un bloc rouge, barres en pilule colorées par catégorie (secteur, région du Census, continent), deux cartes (n° 1 et médiane), source en pied. Polices dans `assets/fonts/` (Archivo Black et DM Sans, licence OFL). L'ancien dessin (1080 × 1350) est gardé sous le nom `draw_ranking_legacy`.

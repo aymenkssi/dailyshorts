@@ -298,7 +298,18 @@ def wb_board(ds, scope):
             "median_note": f"Median country (of {n} countries)",
             "source": f"SOURCE: WORLD BANK, WORLD DEVELOPMENT INDICATORS ({ds['code']}), {ylabel}. COUNTRIES WITH 1M+ PEOPLE.",
             "source_text": f"World Bank, World Development Indicators ({ds['code']}), {ylabel}; countries with 1M+ people.",
-            "tags": SCOPE_TAGS[scope] + " " + where}
+            "tags": SCOPE_TAGS[scope] + " " + where,
+            "groups": {k: WB_GROUP.get(countries[k]["region"], "Other") for k in ids}, "group_colors": GROUP_COLORS}
+
+
+CENSUS_REGION = {r: [x for x in fips.split()] for r, fips in {
+    "Northeast": "09 23 25 33 44 50 34 36 42", "Midwest": "17 18 26 39 55 19 20 27 29 31 38 46",
+    "South": "10 11 12 13 24 37 45 51 54 01 21 28 47 05 22 40 48", "West": "04 08 16 30 32 35 49 56 02 06 15 41 53"}.items()}
+WB_GROUP = {"EAS": "Asia-Pacific", "SAS": "Asia-Pacific", "ECS": "Europe & C. Asia", "LCN": "Americas", "NAC": "Americas",
+            "MEA": "Mid. East & N. Africa", "SSF": "Sub-Saharan Africa"}
+GROUP_COLORS = {"Northeast": "#1C70B0", "Midwest": "#248C60", "South": "#BE2440", "West": "#E88C1E",
+                "Asia-Pacific": "#BE2440", "Europe & C. Asia": "#248C60", "Americas": "#1C70B0",
+                "Mid. East & N. Africa": "#1F4E79", "Sub-Saharan Africa": "#E88C1E"}
 
 
 def census_board(ds):
@@ -308,7 +319,8 @@ def census_board(ds):
             "pill": ds["pill"], "highlight": None, "scope": "usa", "year": year,
             "median_note": "Median state (of 50 states + DC)",
             "source": f"SOURCE: U.S. CENSUS BUREAU, AMERICAN COMMUNITY SURVEY 5-YEAR ESTIMATES ({year - 4}–{year}).",
-            "source_text": f"U.S. Census Bureau, ACS 5-Year Estimates ({year - 4}–{year}).", "tags": SCOPE_TAGS["usa"]}
+            "source_text": f"U.S. Census Bureau, ACS 5-Year Estimates ({year - 4}–{year}).", "tags": SCOPE_TAGS["usa"],
+            "groups": {f: r for r, fl in CENSUS_REGION.items() for f in fl}, "group_colors": GROUP_COLORS}
 
 
 def fetch(ds, scope="usa"):
@@ -481,8 +493,8 @@ def _lerp(c1, c2, t):
     return tuple(int(a[i] + (b[i] - a[i]) * t) for i in range(3))
 
 
-def draw_ranking(ds, board, rows=10):
-    """Top 10 en barres capsule (rouge → jaune), valeur dans une pastille blanche, bulle d'info, illustration du thème."""
+def draw_ranking_legacy(ds, board, rows=10):
+    """Ancien style (1080 × 1350, crème et rose), gardé en référence. Top 10 en barres capsule (rouge → jaune), valeur dans une pastille blanche, bulle d'info, illustration du thème."""
     from . import decor
     S = 2
     img = Image.new("RGB", (W * S, H * S))
@@ -592,6 +604,12 @@ def draw_ranking(ds, board, rows=10):
     img.paste(ic, ((W - size - 20) * S, (H - size - 40) * S), ic)
     T((58, H - 36), board["source"], f(17), "#6B5A5E")
     return img.resize((W, H), Image.LANCZOS)
+
+
+def draw_ranking(ds, board, rows=10):
+    """Style « Closing Ranks » (1440 × 1800) : voir shorts/chart2.py."""
+    from . import chart2
+    return chart2.draw_ranking(ds, board, rows)
 
 
 def _facts_text(ds, board):

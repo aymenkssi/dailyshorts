@@ -1,6 +1,8 @@
 """Image du classement (même moteur que les infographies du pipeline) + texte de publication."""
 from shorts import infographic as I
 
+from pathlib import Path
+
 from . import common as C
 from . import data as D
 
@@ -29,3 +31,17 @@ def make(kind, snap, out_dir):
     img.save(out_dir / f"{snap['day']}-{kind}.png")
     C.emit(f"classement « {kind} » dessiné ({'texte IA' if ai else 'texte standard'})")
     return {"kind": kind, "jpg": str(jpg), "text": caption(ds, board, ai), "title": ds["head"].title()}
+
+
+def make_info(day, out_dir):
+    """Infographie statistique du samedi (États-Unis ou monde), même style que les classements.
+    Renvoie {kind, jpg, text, title}. Lève RuntimeError si aucun jeu de données n'est utilisable."""
+    from shorts import store
+    store.apply_env()  # zones cochées et texte IA, réglés dans l'admin
+    meta = I.generate(day, out_dir, 0)
+    text = meta["description"]
+    for e in ("\U0001F947 ", "\U0001F53B ", "\U0001F1E8\U0001F1F3 ", " \U0001F447"):  # médailles, drapeau : pas d'emoji dans le corps du texte
+        text = text.replace(e, "")
+    tags = " ".join("#" + t.lstrip("#").replace(" ", "") for t in meta["hashtags"][:6])
+    return {"kind": "info", "jpg": str(Path(out_dir) / "infographic.jpg"), "title": meta["title"],
+            "text": f"{text}\n\n{tags}"}

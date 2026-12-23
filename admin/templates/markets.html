@@ -27,6 +27,7 @@
   <div class="actions">
   {% for k, n in boards %}{{ m.post('/marches/run/board_' ~ k, n, csrf, '', 'Créer et publier « ' ~ n ~ ' » maintenant ?') }}{% endfor %}
   {{ m.post('/marches/run/news', 'Chercher une actualité', csrf) }}
+  {{ m.post('/marches/run/info', 'Infographie USA / monde', csrf, '', 'Créer et publier une infographie statistique maintenant ?') }}
   {{ m.post('/marches/run/earnings', 'Résultats de la semaine', csrf, '', 'Publier le calendrier des résultats de la semaine prochaine ?') }}
   </div>
 </div>

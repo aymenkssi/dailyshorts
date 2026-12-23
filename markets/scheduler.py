@@ -2,6 +2,7 @@
 
 - classement du jour : en semaine à l'heure choisie (16:40 par défaut, après la clôture) ;
 - actualités : en semaine de 6 h 30 à 21 h, toutes les 20 minutes ; plafond par jour, écart minimal entre deux publications ;
+- infographie statistique (États-Unis / monde) : samedi ;
 - calendrier des résultats : dimanche 18 h ;
 - file d'approbation : publie ce que tu as approuvé dans l'admin ; commandes des boutons de l'admin.
 Tout ce qui est publié passe par markets.publish.send : en mode test, rien ne part vers Facebook.
@@ -157,6 +158,13 @@ def run_news(s, settings, now, force=False):
     C.emit("actualités : rien d'assez important cette fois")
 
 
+# ---------------- infographie statistique du samedi ----------------
+def run_info(s, settings, now):
+    out = C.OUT / "info" / now.date().isoformat()
+    post = R.make_info(now.date().isoformat(), out)
+    publish("info", post["text"], post["jpg"], settings, {"title": post["title"]})
+
+
 # ---------------- calendrier des résultats ----------------
 def run_earnings(s, settings, now):
     start = now.date() + dt.timedelta(days=(7 - now.weekday()) % 7 or 7) if now.weekday() != 6 else now.date() + dt.timedelta(days=1)
@@ -194,6 +202,8 @@ def run_commands(s, settings, now):
                 run_news(s, settings, now, force=True)
             elif cmd == "earnings":
                 run_earnings(s, settings, now)
+            elif cmd == "info":
+                run_info(s, settings, now)
         except Exception as e:  # noqa: BLE001
             C.emit(f"commande {cmd} : échec ({str(e)[:250]})")
             s["last_error"] = {"job": cmd, "error": str(e)[:300], "ts": time.time()}
@@ -234,6 +244,17 @@ def tick():
             run_news(s, settings, now)
         except Exception as e:  # noqa: BLE001
             _fail(s, "news", e)
+    # infographie statistique : samedi, à l'heure choisie
+    if settings["markets_info"] and now.weekday() == 5 and _after(now, _hm(settings["markets_info_at"])) and s.get("info") != day \
+            and not _backoff(s, "info", now):
+        try:
+            run_info(s, settings, now)
+            s["info"] = day
+        except Exception as e:  # noqa: BLE001
+            s["info_tries"] = s.get("info_tries", 0) + 1
+            if s["info_tries"] >= MAX_TRIES:
+                s["info"], s["info_tries"] = day, 0
+            _fail(s, "info", e)
     # calendrier des résultats : dimanche à partir de 18 h
     if settings["markets_earnings"] and now.weekday() == 6 and _after(now, (18, 0)) and s.get("earnings") != day and not _backoff(s, "earnings", now):
         try:

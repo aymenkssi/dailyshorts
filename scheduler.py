@@ -154,37 +154,6 @@ def settled(day, slot, ok_only=False):
     return bool(v) and (not ok_only or str(v).startswith("OK"))
 
 
-def infographic_step(s, now, day):
-    """Infographie quotidienne : indépendante des vidéos (dossier output/infographic/<jour>/).
-    Un seul essai automatique ; en cas d'échec, le bouton de l'admin (fichier .now) relance."""
-    d = ROOT / "output" / "infographic" / day
-    if (d / ".regen").exists():  # bouton « Autre image » : nouvelle image, sans publier
-        try:
-            shift = int((d / ".shift").read_text() or 0) + 1
-        except (OSError, ValueError):
-            shift = 1
-        (d / ".shift").write_text(str(shift))
-        (d / ".regen").unlink(missing_ok=True)
-        run_step(day, "nouvelle image d'infographie", ["--regen", "--no-publish", "--shift", str(shift)],
-                 script="post_image.py", retries=0)
-        (d / "published.json").unlink(missing_ok=True)  # nouvelle image : elle pourra être publiée
-        return True
-    manual = (d / ".now").exists()
-    if not manual and not (s["daily_infographic"] and now >= at(now.date(), s["infographic_at"])
-                           and not (d / ".done").exists() and not (d / ".failed").exists()):
-        return False
-    d.mkdir(parents=True, exist_ok=True)
-    ok = run_step(day, "infographie", [], script="post_image.py", retries=0)
-    (d / ".now").unlink(missing_ok=True)
-    (d / ".failed").unlink(missing_ok=True)
-    if ok:
-        (d / ".done").touch()
-    else:
-        (d / ".failed").touch()
-        log(f"infographie du {day} en échec : bouton « Infographie » de l'admin pour relancer")
-    return True
-
-
 def tick():
     """Une décision du planificateur. Renvoie True si une étape a été exécutée."""
     s = store.get_settings()
@@ -207,9 +176,6 @@ def tick():
                      ["--platforms", ",".join(manual_long), "--kind", "long", "--force"])
             for p in manual_long:
                 store.set_flag(d, f"send_{p}_long", False)
-        return True
-
-    if infographic_step(s, now, day):
         return True
 
     published = has("done") or has("failed")

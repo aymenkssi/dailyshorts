@@ -171,7 +171,7 @@ def _build(kind, snap):
         med = sorted(v["chg"] for v in sp.values())[len(sp) // 2]
         fmt = (lambda v: f"+{v:.2f}%") if sign == 1 else (lambda v: f"-{v:.2f}%")
         head = "BIGGEST S&P 500 GAINERS" if sign == 1 else "BIGGEST S&P 500 LOSERS"
-        ds = _ds("m_" + kind, head, "Price change today, %", fmt, gap_fmt=lambda v: f"{v:.2f} points")
+        ds = _ds("m_" + kind, head, "Price change, %", fmt, gap_fmt=lambda v: f"{v:.2f} points")
         b = _board(vals, names, day, "TODAY", "S&P 500 stock", ctx(top) + [f"Median S&P 500 stock moved {pct(med)} today."])
         b["median_note"] = f"Median S&P 500 stock (of {len(sp)})"
         b["median_value"] = med
@@ -192,7 +192,7 @@ def _build(kind, snap):
     if kind == "volume":
         top = sorted(sp, key=lambda s: -sp[s]["price"] * sp[s]["vol"])[:10]
         vals = {s: sp[s]["price"] * sp[s]["vol"] for s in top}
-        ds = _ds("m_volume", "MOST TRADED STOCKS", "Dollar volume traded today, US$", money)
+        ds = _ds("m_volume", "MOST TRADED STOCKS", "Dollar volume traded, US$", money)
         b = _board(vals, names, day, "TODAY", "S&P 500 stock", ctx(top))
         b["median_value"] = sorted(v["price"] * v["vol"] for v in sp.values())[len(sp) // 2]
         b["median_note"] = f"Median S&P 500 stock (of {len(sp)})"
@@ -210,10 +210,13 @@ def _build(kind, snap):
             raise RuntimeError(f"{len(chg)} ETF de secteurs seulement")
         vals, fmt = _signed(chg)
         lbl = dict(SECTOR_ETFS)
-        ds = _ds("m_sectors", "S&P 500 SECTORS", "Sector ETF price change " + ("this week" if kind == "week_sectors" else "today") + ", %",
+        ds = _ds("m_sectors", "S&P 500 SECTORS", "Sector ETF price change, %",
                  fmt, gap_fmt=lambda v: f"{v:.2f} points", no_ratio=True)
         b = _board(vals, lbl, day, "THIS WEEK" if kind == "week_sectors" else "TODAY", "sector", [])
         b["plural"] = "sectors"
+        b["entity"] = "sector"
+        b["median_note"] = "Median sector (of 11)"
+        ds["axis_note"] = "BARS START AT THE LOWEST VALUE"
         b["rows"] = 11
         return ds, b
 
@@ -222,9 +225,11 @@ def _build(kind, snap):
         if len(chg) < 7:
             raise RuntimeError("cotations des Magnificent 7 incomplètes")
         vals, fmt = _signed(chg)
-        ds = _ds("m_mag7", "THE MAGNIFICENT 7", "Price change today, %", fmt, gap_fmt=lambda v: f"{v:.2f} points", no_ratio=True)
+        ds = _ds("m_mag7", "THE MAGNIFICENT 7 STOCKS", "Price change, %", fmt, gap_fmt=lambda v: f"{v:.2f} points", no_ratio=True)
         b = _board(vals, {s: s for s in MAG7}, day, "TODAY", "of the 7", [f"{s} is {n}." for s, n in MAG7.items()])
         b["rows"] = 7
+        b["median_note"] = "Median of the Magnificent 7"
+        ds["axis_note"] = "BARS START AT THE LOWEST VALUE"
         return ds, b
 
     if kind in ("week_gainers", "week_losers"):
@@ -247,9 +252,35 @@ def _build(kind, snap):
     raise ValueError(f"classement inconnu : {kind}")
 
 
+GROUP_COLORS = {"Tech & Comms": "#1C70B0", "Health Care": "#248C60", "Energy & Industry": "#E88C1E", "Other": "#BE2440"}
+_TECH = {"Technology", "Information Technology", "Communication Services"}
+_HEALTH = {"Healthcare", "Health Care"}
+_ENERGY = {"Energy", "Industrials", "Utilities", "Basic Materials", "Materials"}
+ETF_SECTOR = {"XLK": "Technology", "XLC": "Communication Services", "XLV": "Healthcare", "XLE": "Energy", "XLI": "Industrials",
+              "XLB": "Basic Materials", "XLU": "Utilities", "XLF": "Financial Services", "XLY": "Consumer Cyclical",
+              "XLP": "Consumer Defensive", "XLRE": "Real Estate"}
+
+
+def group_of(sector):
+    """Catégorie de couleur d'un secteur (4 catégories fixes, les mêmes sur toutes les images)."""
+    if sector in _TECH:
+        return "Tech & Comms"
+    if sector in _HEALTH:
+        return "Health Care"
+    if sector in _ENERGY:
+        return "Energy & Industry"
+    return "Other"
+
+
 def build(kind, snap):
     """(ds, board) d'un classement ; lève MarketClosed/RuntimeError si les données manquent."""
     ds, b = _build(kind, snap)
+    cons, q = snap["constituents"], snap["quotes"]
+    sec = lambda s: ETF_SECTOR.get(s) or cons.get(s, {}).get("sector", "")  # noqa: E731
+    b["groups"] = {k: group_of(sec(k)) for k in b["values"]}
+    b["group_colors"] = GROUP_COLORS
+    if kind not in ("sectors", "week_sectors"):
+        b["subnames"] = {k: (q[k]["name"] if k in q else cons.get(k, {}).get("name", "")) for k in b["values"]}
     if kind in ("gainers", "losers", "mcap", "volume", "week_gainers", "week_losers"):
         n = sum(1 for s in snap["quotes"] if s in snap["constituents"])
         b["facts_extra"] = b.get("facts_extra", []) + [f"Ranked among {n} S&P 500 stocks."]
