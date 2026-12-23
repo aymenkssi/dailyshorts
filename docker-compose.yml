@@ -83,7 +83,9 @@ services:
 
   # Service « marchés » : classements boursiers + actualités pour une Page Facebook dédiée (voir markets/)
   markets:
-    build: .
+    build:
+      context: .
+      dockerfile: markets/Dockerfile
     container_name: dailyshorts-markets
     restart: always
     command: ["python", "-m", "markets.scheduler"]

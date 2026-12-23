@@ -18,6 +18,7 @@ COPY requirements.txt .
 RUN pip install --upgrade pip \
  && pip install torch --index-url https://download.pytorch.org/whl/cpu \
  && pip install -r requirements.txt \
+ && (pip uninstall -y spacy-curated-transformers curated-transformers || true) \
  && python -m spacy download en_core_web_sm   # sinon Kokoro tente de l'installer au 1er lancement, sans droits root
 
 COPY . .
