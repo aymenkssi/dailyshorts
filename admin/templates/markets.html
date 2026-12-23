@@ -10,7 +10,7 @@
     {% if s.markets_test %}<span class="pill warn">Mode test : rien n'est envoyé</span>{% else %}<span class="pill ok">Publication réelle</span>{% endif %}
     {% if not configured %}<span class="pill bad">Page non configurée (markets.env)</span>{% endif %}
   </p>
-  <p class="mute small">Aujourd'hui (heure de New York) : classements {{ boards_today|join(', ') or 'aucun' }} · actualités publiées {{ news_today }}/{{ s.markets_news_max }}</p>
+  <p class="mute small">Aujourd'hui (heure de New York) : classements {{ boards_today|reject('equalto','closed')|list|length }}/2 · actualités publiées {{ news_today }}/{{ s.markets_news_max }}</p>
   {% if last_error %}<p class="small" style="color:#e06666">Dernière erreur ({{ last_error.job }}) : {{ last_error.error }}</p>{% endif %}
   {% if waiting %}<p class="mute small">En attente d'exécution : {{ waiting|join(', ') }}</p>{% endif %}
 </div>

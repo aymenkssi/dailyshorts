@@ -77,9 +77,10 @@ SCHEMA = {
     # service « marchés » (Page Facebook dédiée, voir markets/)
     "markets_on": ("MARKETS_ON", False, "bool"),
     "markets_test": ("MARKETS_TEST", True, "bool"),  # mode test : rien n'est envoyé à Facebook
-    "markets_board_at": ("MARKETS_BOARD_AT", "16:40", "time"),  # heure de New York
+    "markets_board_at": ("MARKETS_BOARD_AT", "16:40", "time"),  # 1er classement, heure de New York
+    "markets_board2_at": ("MARKETS_BOARD2_AT", "20:00", "time"),  # 2e classement
     "markets_news": ("MARKETS_NEWS", True, "bool"),
-    "markets_news_max": ("MARKETS_NEWS_MAX", 3, "int"),
+    "markets_news_max": ("MARKETS_NEWS_MAX", 4, "int"),
     "markets_news_min_score": ("MARKETS_NEWS_MIN_SCORE", 8, "int"),
     "markets_news_approval": ("MARKETS_NEWS_APPROVAL", False, "bool"),
     "markets_news_link": ("MARKETS_NEWS_LINK", True, "bool"),

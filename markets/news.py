@@ -95,12 +95,41 @@ def finnhub_items():
     return out
 
 
+def movers_items(min_move=7.0, max_symbols=3):
+    """Actualités des sociétés du S&P 500 qui ont le plus bougé à la dernière séance (cotations déjà enregistrées)."""
+    key = os.environ.get("FINNHUB_API_KEY", "").strip()
+    t = C.read("today.json", {})
+    if not key or key == "..." or not t.get("quotes"):
+        return []
+    import datetime as dt
+    day = dt.date.fromisoformat(t["day"])
+    if (C.now_ny().date() - day).days > 1:
+        return []
+    cons = D.constituents()
+    big = sorted((s for s in t["quotes"] if s in cons and abs(t["quotes"][s]["chg"]) >= min_move), key=lambda s: -abs(t["quotes"][s]["chg"]))[:max_symbols]
+    out = []
+    for sym in big:
+        q = t["quotes"][sym]
+        try:
+            rows = C.get_json("https://finnhub.io/api/v1/company-news", params={
+                "symbol": sym, "from": (day - dt.timedelta(days=1)).isoformat(), "to": day.isoformat(), "token": key})
+        except RuntimeError as e:
+            C.emit(f"Finnhub {sym} indisponible : {e}")
+            continue
+        for r in (rows if isinstance(rows, list) else [])[:2]:
+            if r.get("headline") and r.get("url"):
+                lead = f"{q['name']} ({sym}) moved {q['chg']:+.1f}% in the last trading session. "
+                out.append({"id": C.digest(r["url"]), "title": _clean(r["headline"]), "summary": (lead + _clean(r.get("summary")))[:600],
+                            "url": r["url"], "source": r.get("source") or "Finnhub", "ts": float(r.get("datetime") or 0), "tier": 2})
+    return out
+
+
 def collect():
     """Éléments récents, jamais traités, sans doublon d'un fil à l'autre."""
     seen = C.read("seen.json", {})
     keys = {v.get("k") for v in seen.values()}
     fresh, now = [], time.time()
-    for it in official_items() + finnhub_items():
+    for it in official_items() + finnhub_items() + movers_items():
         tkey = " ".join(re.sub(r"[^a-z0-9 ]", "", it["title"].lower()).split()[:8])
         if it["id"] in seen or tkey in keys or not it["ts"] or now - it["ts"] > MAX_AGE_H * 3600:
             continue

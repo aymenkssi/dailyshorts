@@ -125,6 +125,17 @@ check("officiel sans IA : repli en titre", "Federal Reserve: Acme" in N.write_po
 calls.append(good + " buy now")
 check("texte refusé par le code : abandon", N.write_post(it) is None)
 
+# 5b. actualités des plus gros mouvements du jour
+os.environ["FINNHUB_API_KEY"] = "k"
+snap_now = C.read("today.json", {})
+snap_now["quotes"]["S007"]["chg"] = 12.3
+C.write("today.json", snap_now)
+_gj = C.get_json
+C.get_json = lambda url, params=None, **k: [{"headline": "Company 7 wins a big contract", "summary": "Deal worth $2 billion.", "url": "https://n.test/7", "datetime": time.time(), "source": "Reuters"}] if "company-news" in url else _gj(url, params, **k)
+mv = N.movers_items()
+check("mouvement du jour : actualité reprise avec le % dans la source", len(mv) == 1 and "+12.3%" in mv[0]["summary"])
+C.get_json = _gj
+
 # 6. file d'approbation, historique
 Q.add({"id": "abc12345abc12345", "kind": "news", "text": "x", "title": "t"})
 check("file : ajout", len(Q.items()) == 1)
@@ -139,12 +150,12 @@ r = PUB.send("news", "hello", None, test=True)
 check("mode test : aucun envoi", "TEST" in r and list((C.OUT / "test").glob("*.txt")))
 
 # 8. planificateur : un tour complet, puis pas de doublon
-store.save_settings({"markets_on": True, "markets_test": True, "markets_board_at": "00:00"})
+store.save_settings({"markets_on": True, "markets_test": True, "markets_board_at": "00:00", "markets_board2_at": "00:00"})
 S.N.collect = lambda: []
 S.tick()
 done = C.read("state.json", {}).get("boards", {}).get(TODAY.isoformat(), [])
 if TODAY.weekday() < 5:
-    check("planificateur : classement du jour publié", len(done) >= 1 and len(Q.posts()) >= 1)
+    check("planificateur : deux classements publiés dans la journée", done == ["slot1", "slot2"] and sum(1 for p in Q.posts() if p["kind"].startswith("board:")) == 2)
     n = len(Q.posts())
     S.tick()
     check("planificateur : pas de doublon", len(Q.posts()) == n)

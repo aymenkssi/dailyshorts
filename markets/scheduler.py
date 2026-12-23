@@ -1,6 +1,6 @@
 """Planificateur du service « marchés » (heure de New York), piloté par les réglages de l'admin.
 
-- classement du jour : en semaine à l'heure choisie (16:40 par défaut, après la clôture) ;
+- classements : deux par jour, après la clôture (16:40 par défaut) et en soirée (20:00) ; samedi : classement de la semaine ;
 - actualités : en semaine de 6 h 30 à 21 h, toutes les 20 minutes ; plafond par jour, écart minimal entre deux publications ;
 - infographie statistique (États-Unis / monde) : samedi ;
 - calendrier des résultats : dimanche 18 h ;
@@ -72,45 +72,46 @@ def publish(kind, text, jpg, settings, extra=None):
 
 
 # ---------------- classements ----------------
-def run_boards(s, settings, now, force_kind=None):
+def run_slot(s, settings, now, slot):
+    """Publie le classement du créneau 1 ou 2 du jour (en essayant les classements de repli dans l'ordre)."""
     day = now.date().isoformat()
+    group = D.todays_slots(now.weekday())[slot - 1]
     done = s.setdefault("boards", {}).setdefault(day, [])
+    if not group or f"slot{slot}" in done or done == ["closed"]:
+        return
     try:
-        snap = D.snapshot()
+        snap = D.last_snapshot() if now.weekday() == 5 else D.snapshot()
     except D.MarketClosed as e:
-        if force_kind:
-            raise
-        if now.hour >= 19:  # les cotations de la séance auraient dû arriver : jour férié ou week-end prolongé
+        if now.hour >= 21:  # les cotations auraient dû arriver : jour férié
             s["boards"][day] = ["closed"]
             C.emit(f"pas de classement aujourd'hui : {e}")
         else:
             s.setdefault("retry", {})["boards"] = time.time() + 15 * 60
             C.emit(f"cotations pas encore à jour, nouvel essai dans 15 min : {e}")
         return
-    if force_kind:
-        groups = [[force_kind]]
-    else:
-        primary, extra = D.todays_kinds(now.weekday())
-        groups = [primary] + [[k] for k in extra]
-    out = C.OUT / "boards"
-    for group in groups:
-        if not force_kind and group[0] in done:
-            continue
-        last = None
-        for kind in group:
-            try:
-                post = R.make(kind, snap, out)
-                publish("board:" + kind, post["text"], post["jpg"], settings, {"title": post["title"]})
-                done.append(kind)
-                last = None
-                break
-            except D.MarketClosed:
-                raise
-            except Exception as e:  # noqa: BLE001  -> essaie le classement de repli
-                last = e
-                C.emit(f"classement {kind} impossible : {str(e)[:200]}")
-        if last:
-            raise last
+    publish_board(group, snap, settings)
+    done.append(f"slot{slot}")
+
+
+def publish_board(group, snap, settings):
+    last = None
+    for kind in group:
+        try:
+            post = R.make(kind, snap, C.OUT / "boards")
+            publish("board:" + kind, post["text"], post["jpg"], settings, {"title": post["title"]})
+            return kind
+        except D.MarketClosed:
+            raise
+        except Exception as e:  # noqa: BLE001  -> essaie le classement de repli
+            last = e
+            C.emit(f"classement {kind} impossible : {str(e)[:200]}")
+    raise last
+
+
+def run_board_now(settings, now, kind):
+    """Bouton de l'admin : un classement précis, tout de suite (republié même s'il l'a déjà été)."""
+    snap = D.snapshot() if now.weekday() < 5 else D.last_snapshot()
+    publish_board([kind], snap, settings)
 
 
 # ---------------- actualités ----------------
@@ -197,7 +198,7 @@ def run_commands(s, settings, now):
         C.emit(f"commande reçue : {cmd}")
         try:
             if cmd.startswith("board_"):
-                run_boards(s, settings, now, force_kind=cmd[6:])
+                run_board_now(settings, now, cmd[6:])
             elif cmd == "news":
                 run_news(s, settings, now, force=True)
             elif cmd == "earnings":
@@ -226,16 +227,19 @@ def tick():
     run_queue(s, settings)
 
     weekday = now.weekday() < 5
-    # classement du jour
-    if weekday and _after(now, _hm(settings["markets_board_at"])) and not C.read("calls.json", {}).get("blocked"):
-        primary, extra = D.todays_kinds(now.weekday())
-        pending = [g for g in ([primary] + [[k] for k in extra]) if g and g[0] not in s.get("boards", {}).get(day, []) and s.get("boards", {}).get(day) != ["closed"]]
-        if pending and not _backoff(s, "boards", now) and s.get("tries", {}).get("boards:" + day, 0) < MAX_TRIES:
-            try:
-                run_boards(s, settings, now)
-            except Exception as e:  # noqa: BLE001
-                s.setdefault("tries", {})["boards:" + day] = s.get("tries", {}).get("boards:" + day, 0) + 1
-                _fail(s, "boards", e)
+    # classements : deux créneaux par jour (après la clôture, puis en soirée)
+    if now.weekday() < 6:
+        for slot, key in ((1, "markets_board_at"), (2, "markets_board2_at")):
+            job = f"boards{slot}:{day}"
+            group = D.todays_slots(now.weekday())[slot - 1]
+            if group and _after(now, _hm(settings[key])) and f"slot{slot}" not in s.get("boards", {}).get(day, []) \
+                    and s.get("boards", {}).get(day) != ["closed"] and not _backoff(s, "boards", now) \
+                    and s.get("tries", {}).get(job, 0) < MAX_TRIES:
+                try:
+                    run_slot(s, settings, now, slot)
+                except Exception as e:  # noqa: BLE001
+                    s.setdefault("tries", {})[job] = s.get("tries", {}).get(job, 0) + 1
+                    _fail(s, "boards", e)
     # actualités
     if settings["markets_news"] and weekday and NEWS_FROM <= (now.hour, now.minute) < NEWS_TO and time.time() - s.get("news_poll", 0) >= NEWS_EVERY \
             and not _backoff(s, "news", now):

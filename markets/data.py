@@ -287,19 +287,27 @@ def build(kind, snap):
     return ds, b
 
 
-# Un classement par séance (lundi → vendredi) ; le vendredi en ajoute un second.
+# Deux classements par jour (créneau 1 = après la clôture, créneau 2 = en soirée). Chaque créneau est une liste
+# de repli : le premier classement qui fonctionne est publié. Samedi : classement de la semaine sur la dernière séance.
 PLAN = {
-    0: ["week_gainers", "gainers"],   # lundi : la semaine passée, sinon les hausses du jour
-    1: ["mcap"],
-    2: ["losers"],
-    3: ["sectors"],
-    4: ["week_sectors", "sectors"],
+    0: [["week_gainers", "gainers"], ["sectors"]],
+    1: [["gainers"], ["mcap"]],
+    2: [["losers"], ["volume"]],
+    3: [["gainers"], ["sectors"]],
+    4: [["week_sectors", "sectors"], ["mag7"]],
+    5: [None, ["week_losers"]],       # créneau 1 : infographie statistique (voir scheduler.run_info)
 }
-EXTRA_FRIDAY = ["mag7"]
 KINDS = ["gainers", "losers", "mcap", "volume", "sectors", "mag7", "week_gainers", "week_losers", "week_sectors"]
 
 
-def todays_kinds(weekday):
-    """Classements à publier ce jour-là (liste de repli → le premier qui fonctionne est gardé)."""
-    plan = PLAN.get(weekday)
-    return plan, (EXTRA_FRIDAY if weekday == 4 else [])
+def todays_slots(weekday):
+    """[créneau 1, créneau 2] : listes de classements de repli (None = autre travail ce jour-là)."""
+    return PLAN.get(weekday, [None, None])
+
+
+def last_snapshot(max_age_days=4):
+    """Dernière séance enregistrée (pour le samedi) ; MarketClosed si trop ancienne."""
+    t = C.read("today.json", {})
+    if not t.get("day") or (C.now_ny().date() - dt.date.fromisoformat(t["day"])).days > max_age_days:
+        raise MarketClosed("aucune séance récente enregistrée")
+    return load_snapshot(t["day"])
