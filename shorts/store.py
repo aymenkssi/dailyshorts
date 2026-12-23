@@ -79,8 +79,18 @@ SCHEMA = {
     # voix des vidéos d'actualité (récap du dimanche et Short d'actualité) ; vide = la voix ci-dessus
     "news_voice": ("NEWS_VOICE", "", "choice:,am_michael,am_fenrir,am_puck,bm_george,bm_fable,af_heart,af_bella,af_nicole,af_sarah,af_sky,bf_emma,bf_isabella"),
     "music_volume": ("MUSIC_VOLUME", 0.10, "float"),
+    # service « marchés » (Page Facebook dédiée, voir markets/)
+    "markets_on": ("MARKETS_ON", False, "bool"),
+    "markets_test": ("MARKETS_TEST", True, "bool"),  # mode test : rien n'est envoyé à Facebook
+    "markets_board_at": ("MARKETS_BOARD_AT", "16:40", "time"),  # heure de New York
+    "markets_news": ("MARKETS_NEWS", True, "bool"),
+    "markets_news_max": ("MARKETS_NEWS_MAX", 3, "int"),
+    "markets_news_min_score": ("MARKETS_NEWS_MIN_SCORE", 8, "int"),
+    "markets_news_approval": ("MARKETS_NEWS_APPROVAL", False, "bool"),
+    "markets_news_link": ("MARKETS_NEWS_LINK", True, "bool"),
+    "markets_earnings": ("MARKETS_EARNINGS", True, "bool"),
 }
-LIMITS = {"recap_seconds": (120, 600), "long_seconds": (60, 600), "short_seconds": (15, 90), "news_short_seconds": (30, 120), "music_volume": (0.0, 1.0)}
+LIMITS = {"recap_seconds": (120, 600), "long_seconds": (60, 600), "short_seconds": (15, 90), "news_short_seconds": (30, 120), "music_volume": (0.0, 1.0), "markets_news_max": (0, 10), "markets_news_min_score": (5, 10)}
 
 
 def _read(path, default):

@@ -81,6 +81,27 @@ services:
     networks:
       - internal
 
+  # Service « marchés » : classements boursiers + actualités pour une Page Facebook dédiée (voir markets/)
+  markets:
+    build: .
+    container_name: dailyshorts-markets
+    restart: always
+    command: ["python", "-m", "markets.scheduler"]
+    env_file:
+      - ./.env
+      - path: ./markets.env      # MARKETS_FB_PAGE_ID, FMP_API_KEY, FINNHUB_API_KEY… (modèle : markets.env.example)
+        required: false
+    environment:
+      LLM_BASE_URL: http://freellmapi:3001/v1
+    volumes:
+      - ./state:/app/state
+      - ./output:/app/output
+    depends_on:
+      freellmapi:
+        condition: service_healthy
+    networks:
+      - internal
+
   # Interface d'administration : réglages, sujets, validation, historique, statistiques
   admin:
     build:

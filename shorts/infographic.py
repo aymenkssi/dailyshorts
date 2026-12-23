@@ -466,6 +466,16 @@ def draw_bars(ds, data, year):
 RANK_COLORS = ["#B3203A", "#C62F3C", "#D84B3C", "#E8683A", "#F0853A", "#F4A03A", "#F5B33C", "#F5C242", "#F5CC52", "#F5D668"]
 
 
+def _palette(n):
+    """n couleurs réparties sur le dégradé rouge → jaune (classements de moins ou de plus de 10 lignes)."""
+    out = []
+    for i in range(n):
+        x = i / max(n - 1, 1) * (len(RANK_COLORS) - 1)
+        k = min(int(x), len(RANK_COLORS) - 2)
+        out.append("#%02x%02x%02x" % _lerp(RANK_COLORS[k], RANK_COLORS[k + 1], x - k))
+    return out
+
+
 def _lerp(c1, c2, t):
     a, b = [tuple(int(c[i:i + 2], 16) for i in (1, 3, 5)) for c in (c1, c2)]
     return tuple(int(a[i] + (b[i] - a[i]) * t) for i in range(3))
@@ -523,7 +533,7 @@ def draw_ranking(ds, board, rows=10):
             lines.append(f"United States: #{rank['USA']} ({ds['fmt'](data['USA'])}).")
     else:
         lines = [f"{names[hf]} leads at {ds['fmt'](hv)}.", f"Lowest: {names[lf]} ({ds['fmt'](lv)})."]
-        if ratio >= 1.3:
+        if ratio >= 1.3 and not ds.get("no_ratio"):
             lines.append(f"The top {entity} is {ratio:.1f}x the bottom one.")
     ai = board.get("ai")
     if ai:  # phrase rédigée par l'IA (nombres vérifiés) : remplace les lignes standard, le rang de la Chine reste
@@ -539,18 +549,19 @@ def draw_ranking(ds, board, rows=10):
         T((bx0 + 26, by0 + 52 + 28 * i), ln, f(21), "#3A2A2E")
 
     # barres
-    row_h, x0, x1 = 72, 108, W - 44
+    row_h, x0, x1 = (72 if rows <= 10 else 64), 108, W - 44
+    pal = RANK_COLORS if rows == 10 else _palette(rows)
     lo, hi = min(v for _, v in shown), max(v for _, v in shown)
     zero = 0 if lo <= 0 or (hi - lo) / hi > 0.55 else lo - (hi - lo) * 0.9  # axe tronqué si les valeurs sont proches
     for i, (fips, v) in enumerate(shown):
         yy = y_bars + i * row_h
-        col = RANK_COLORS[i]
+        col = pal[i]
         R((x0 - 8, yy, x1, yy + 54), 27, fill=(250, 226, 224))  # piste
         if fips == hl:
             R((x0 - 14, yy - 5, x1 + 6, yy + 59), 32, outline="#F2A900", width=5 * S)  # pays mis en avant
         frac = 0.40 + 0.60 * ((v - zero) / (hi - zero))
         xe = x0 + (x1 - x0 - 40) * frac
-        c2 = RANK_COLORS[min(i + 1, rows - 1)]
+        c2 = pal[min(i + 1, rows - 1)]
         R((x0 - 8, yy, xe, yy + 54), 27, fill=col)
         R((x0 - 8, yy, xe, yy + 24), 27, fill=tuple(min(255, int(c + 22)) for c in _lerp(col, c2, 0)))  # reflet
         R((x0 - 8, yy + 14, xe, yy + 54), 27, fill=col)
@@ -558,7 +569,7 @@ def draw_ranking(ds, board, rows=10):
         d.ellipse([(56) * S, (yy + 2) * S, (104) * S, (yy + 50) * S], fill="white", outline=col, width=4 * S)
         T((80, yy + 26), str(rank[fips]), f(30 if rank[fips] < 10 else 26), col, "mm")
         # nom
-        T((x0 + 16, yy + 27), names[fips], f(33), "white" if i < 6 else "#2A0F1F", "lm")
+        T((x0 + 16, yy + 27), names[fips], f(33), "white" if i < round(rows * 0.6) else "#2A0F1F", "lm")
         # pastille valeur
         label = ds["fmt"](v)
         vw = d.textlength(label, font=f(32)) / S + 36
@@ -567,10 +578,10 @@ def draw_ranking(ds, board, rows=10):
 
     # repère de comparaison : l'État médian (calculé sur les 51 valeurs)
     ys = y_bars + rows * row_h + 18
-    med = sorted(data.values())[len(data) // 2]
+    med = board.get("median_value", sorted(data.values())[len(data) // 2])
     T((58, ys), "FOR COMPARISON", f(22), dark)
     R((56, ys + 40, 56 + 440, ys + 88), 24, fill=(176, 168, 176))
-    mlabel = ds["fmt"](med)
+    mlabel = ds.get("median_fmt", ds["fmt"])(med)
     R((56 + 440 - 150, ys + 38, 56 + 440 + 8, ys + 90), 26, fill="white", outline=(176, 168, 176), width=4 * S)
     T((56 + 440 - 71, ys + 64), mlabel, f(25), dark, "mm")
     T((58, ys + 104), board["median_note"], f(19), "#6B5A5E")
@@ -589,13 +600,15 @@ def _facts_text(ds, board):
     top = sorted(data.items(), key=lambda kv: -kv[1])
     (_, hv), (lf, lv) = top[0], top[-1]
     fm = ds["fmt"]
+    gap = ds.get("gap_fmt", fm)
     out = [f"Topic: {ds['head']} ({ds['sub']}). Scope: {board['pill'].lower()}. Year: {board['year']}.",
            f"Entities ranked: {len(data)} {board['plural']}.",
            "Top 5: " + "; ".join(f"#{i + 1} {names[k]} {fm(v)}" for i, (k, v) in enumerate(top[:5])) + ".",
            f"Lowest: {names[lf]} {fm(lv)}.",
-           f"Gap between highest and lowest: {fm(abs(hv - lv))}."]
-    if lv and hv / lv >= 1.3:
+           f"Gap between highest and lowest: {gap(abs(hv - lv))}."]
+    if lv and hv / lv >= 1.3 and not ds.get("no_ratio"):
         out.append(f"Highest is {hv / lv:.1f} times the lowest.")
+    out += board.get("facts_extra", [])
     hl = board["highlight"]
     if hl and hl in data:
         out.append(f"China ranks #{[k for k, _ in top].index(hl) + 1} of {len(data)} at {fm(data[hl])}.")
@@ -615,7 +628,7 @@ def ai_texts(ds, board):
         from shorts import script_writer as sw
         facts = _facts_text(ds, board)
         system = ("You write punchy English captions for a daily data-ranking post on social media. "
-                  "Use ONLY the facts provided: never add outside knowledge, comparisons, causes or any number that is not in the facts. "
+                  "Never give investment advice, never say to buy or sell, never predict prices. Use ONLY the facts provided: never add outside knowledge, comparisons, causes or any number that is not in the facts. "
                   'Reply with JSON only: {"hook": "...", "fact": "..."}. '
                   "hook: one curious, scroll-stopping sentence, max 90 characters, may start with one fitting emoji. "
                   "fact: one plain sentence for an on-image box, max 110 characters, no emoji.")

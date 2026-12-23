@@ -27,6 +27,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 from shorts import store  # noqa: E402
 from admin import stats  # noqa: E402
+from markets import queue as mq  # noqa: E402
 
 TZ = ZoneInfo(os.environ.get("RUN_TZ", "Europe/Paris"))
 ADMIN_DOMAIN = os.environ.get("ADMIN_DOMAIN", "daily.creationapp.academy")
@@ -516,6 +517,47 @@ def journal(request: Request):
 from admin.boutique import router as boutique_router  # noqa: E402
 
 app.include_router(boutique_router)
+
+# ---------------- Marchés (Page Facebook dédiée) ----------------
+MARKET_BOARDS = [("gainers", "Plus fortes hausses"), ("losers", "Plus fortes baisses"), ("mcap", "Plus grosses capitalisations"),
+                 ("volume", "Plus échangées"), ("sectors", "Secteurs du jour"), ("week_sectors", "Secteurs de la semaine"),
+                 ("mag7", "Magnificent 7"), ("week_gainers", "Hausses de la semaine"), ("week_losers", "Baisses de la semaine")]
+
+
+@app.get("/marches", response_class=HTMLResponse)
+def markets_page(request: Request):
+    hb = store._read(mq.STATE / "heartbeat.json", {})
+    st = store._read(mq.STATE / "state.json", {})
+    day = dt.datetime.now(ZoneInfo("America/New_York")).date().isoformat()
+    try:
+        log = (store.OUTPUT / "markets" / "markets.log").read_text(errors="replace").splitlines()[-40:]
+    except OSError:
+        log = []
+    posts = list(reversed(mq.posts()))[:30]
+    for p in posts:
+        p["when"] = dt.datetime.fromtimestamp(p["ts"], TZ).strftime("%d/%m %H:%M")
+    queue = [i for i in reversed(mq.items()) if i.get("status") in ("pending", "approved")]
+    return page(request, "markets", s=store.get_settings(), alive=bool(hb) and time.time() - hb.get("ts", 0) < 180,
+                boards_today=st.get("boards", {}).get(day, []), news_today=st.get("news", {}).get(day, 0),
+                last_error=st.get("last_error"), queue=queue, posts=posts, log=log, boards=MARKET_BOARDS,
+                waiting=mq.commands(), configured=bool(os.environ.get("MARKETS_FB_PAGE_ID", "").strip()))
+
+
+@app.post("/marches/queue/{item_id}/{action}")
+def markets_queue_action(item_id: str, action: str):
+    if not re.fullmatch(r"[0-9a-f]{8,64}", item_id) or action not in ("approve", "reject"):
+        raise HTTPException(404)
+    ok = mq.set_status(item_id, "approved" if action == "approve" else "rejected")
+    return back("/marches", ("Approuvée : publication dans la minute." if action == "approve" else "Rejetée.") if ok else "Élément introuvable ou déjà traité.")
+
+
+@app.post("/marches/run/{name}")
+def markets_run(name: str):
+    allowed = {"news", "earnings"} | {"board_" + k for k, _ in MARKET_BOARDS}
+    if name not in allowed:
+        raise HTTPException(404)
+    mq.push_command(name)
+    return back("/marches", "Demande transmise : exécution dans la minute (suivi dans le journal ci-dessous). Le service doit être activé.")
 
 
 # Déclarée en dernier : cette route attrape tout chemin à un seul segment

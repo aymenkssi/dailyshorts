@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% import "_macros.html" as m %}
+{% block title %}Marchés{% endblock %}
+{% block body %}
+<h1>Marchés <span class="mute small">Page Facebook dédiée</span></h1>
+<div class="card">
+  <p>
+    {% if not s.markets_on %}<span class="pill warn">Désactivé</span> Active-le dans <a href="/reglages">Réglages</a>.
+    {% elif alive %}<span class="pill ok">En marche</span>{% else %}<span class="pill bad">Service arrêté</span> Le conteneur « markets » ne répond plus (voir le journal).{% endif %}
+    {% if s.markets_test %}<span class="pill warn">Mode test : rien n'est envoyé</span>{% else %}<span class="pill ok">Publication réelle</span>{% endif %}
+    {% if not configured %}<span class="pill bad">Page non configurée (markets.env)</span>{% endif %}
+  </p>
+  <p class="mute small">Aujourd'hui (heure de New York) : classements {{ boards_today|join(', ') or 'aucun' }} · actualités publiées {{ news_today }}/{{ s.markets_news_max }}</p>
+  {% if last_error %}<p class="small" style="color:#e06666">Dernière erreur ({{ last_error.job }}) : {{ last_error.error }}</p>{% endif %}
+  {% if waiting %}<p class="mute small">En attente d'exécution : {{ waiting|join(', ') }}</p>{% endif %}
+</div>
+
+{% if queue %}<div class="card"><h2>À valider</h2>
+{% for i in queue %}<div style="margin-bottom:14px">
+  <p class="small mute">{{ i.source }} · importance {{ i.score }} · {{ i.status }}</p>
+  <pre class="log" style="white-space:pre-wrap">{{ i.text }}</pre>
+  {% if i.status == 'pending' %}<div class="actions">{{ m.post('/marches/queue/' ~ i.id ~ '/approve', 'Approuver et publier', csrf, 'primary') }}{{ m.post('/marches/queue/' ~ i.id ~ '/reject', 'Rejeter', csrf, 'danger') }}</div>{% endif %}
+</div>{% endfor %}</div>{% endif %}
+
+<div class="card"><h2>Lancer maintenant</h2>
+  <p class="hint">Un classement n'est publié que si le marché a bien clôturé aujourd'hui (jour férié = refusé). Un classement relancé est republié même s'il l'a déjà été.</p>
+  <div class="actions">
+  {% for k, n in boards %}{{ m.post('/marches/run/board_' ~ k, n, csrf, '', 'Créer et publier « ' ~ n ~ ' » maintenant ?') }}{% endfor %}
+  {{ m.post('/marches/run/news', 'Chercher une actualité', csrf) }}
+  {{ m.post('/marches/run/earnings', 'Résultats de la semaine', csrf, '', 'Publier le calendrier des résultats de la semaine prochaine ?') }}
+  </div>
+</div>
+
+<div class="card"><h2>Dernières publications</h2>
+<table><thead><tr><th>Quand</th><th>Type</th><th>Titre</th><th>Résultat</th></tr></thead><tbody>
+{% for p in posts %}<tr><td>{{ p.when }}</td><td>{{ p.kind }}</td><td>{{ p.title or p.text[:80] }}</td>
+<td>{% if p.ok %}<span class="pill {{ 'warn' if p.test else 'ok' }}">{{ 'test' if p.test else 'publié' }}</span>{% else %}<span class="pill bad">échec</span> {{ p.result[:80] }}{% endif %}</td></tr>
+{% else %}<tr><td colspan="4" class="mute">Rien de publié pour l'instant.</td></tr>{% endfor %}
+</tbody></table></div>
+
+<div class="card"><h2>Journal du service</h2>
+<pre class="log">{% for l in log %}{{ l }}
+{% else %}Aucune activité.{% endfor %}</pre></div>
+{% endblock %}

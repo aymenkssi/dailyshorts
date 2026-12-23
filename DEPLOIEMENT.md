@@ -463,3 +463,18 @@ Puis dans l'admin, onglet **Boutique** :
    Coche ensuite « Envoyer en brouillon dans ma boîte TikTok ».
 
 Par défaut : création **à la demande** (bouton « Créer la vidéo maintenant » ; ou coche des jours dans Réglages), envoi du brouillon à 12:00, et rien ne part sans ta validation.
+
+## Service « Marchés » (Page Facebook dédiée, séparé des vidéos)
+
+Un conteneur à part (`markets`) publie sur une **autre Page Facebook** : un classement boursier en image par séance (S&P 500, secteurs, capitalisations, etc.) et, selon l'importance, des textes courts sur l'actualité (communiqués de la Fed, de la SEC, du BLS, et fil Finnhub), plus le dimanche 18 h (New York) les résultats d'entreprises de la semaine. Tout est informatif : « Not financial advice » sur chaque publication, jamais de conseil d'achat/vente ni de prévision.
+
+1. Crée la Page, puis `cp markets.env.example markets.env && chmod 600 markets.env` et remplis `MARKETS_FB_PAGE_ID`, `FMP_API_KEY` (gratuit, 250 appels/jour ; le service en utilise ~6 par classement) et, si tu veux, `FINNHUB_API_KEY`.
+2. `docker compose up -d --build markets admin`
+3. Contrôle : `docker compose run --rm markets python -m markets.check` (clé, liste S&P 500, champs de cotation, flux, Page ; rien n'est publié).
+4. Admin → **Réglages → Marchés** : coche « Activer », **laisse « Mode test » coché** pendant quelques jours : les images et textes sont enregistrés dans `output/markets/test/` et visibles dans la page **Marchés**, sans rien envoyer. Décoche le mode test quand les résultats te conviennent.
+5. Option « Je valide chaque actualité » : les textes attendent ton clic dans la page Marchés (ils expirent après 10 h).
+
+Garde-fous des textes d'actualité (appliqués par le code, pas par l'IA) : aucun chiffre absent de la source, pas plus de 7 mots d'affilée recopiés, mots interdits (buy, sell, should, price target, will surge…), pas de ticker ou de lien inventé, plafond par jour et écart minimal de 45 min, un même sujet n'est pas republié sous 24 h.
+
+À vérifier avant de monétiser : les conditions d'usage de l'offre FMP choisie (l'offre gratuite peut exclure un usage commercial) ; le programme de monétisation Facebook (sur invitation) et ses règles sur les contenus répétitifs/non originaux.
+Programme : lundi hausses de la semaine, mardi capitalisations, mercredi baisses, jeudi secteurs, vendredi secteurs de la semaine + Magnificent 7. Pas de classement les jours fériés (données non datées du jour).

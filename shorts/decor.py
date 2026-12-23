@@ -122,13 +122,22 @@ def globe():
 <path d="M110 85 C150 55 250 55 290 85" stroke="#fff" stroke-width="10" fill="none" stroke-linecap="round" opacity=".6"/>''')
 
 
-ICONS = {"heart": heart, "leaf": leaf, "globe": globe, "house": house, "car": car, "coins": coins, "cap": cap, "train": train, "laptop": laptop, "bike": bike,
+def chart():
+    return _wrap(f'''<rect x="60" y="250" width="70" height="100" rx="12" fill="#E8683A"/>
+<rect x="165" y="195" width="70" height="155" rx="12" fill="#F4A03A"/>
+<rect x="270" y="130" width="70" height="220" rx="12" fill="{GOLD}"/>
+<path d="M55 205 L150 140 L215 165 L335 70" stroke="#2F7A49" stroke-width="16" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M290 62 L345 62 L345 117" stroke="#2F7A49" stroke-width="16" fill="none" stroke-linecap="round" stroke-linejoin="round"/>''')
+
+
+ICONS = {"chart": chart, "heart": heart, "leaf": leaf, "globe": globe, "house": house, "car": car, "coins": coins, "cap": cap, "train": train, "laptop": laptop, "bike": bike,
          "people": people, "medal": medal, "bubbles": bubbles}
 BY_DATASET = {"income": "coins", "pci": "coins", "gini": "coins", "poverty": "coins", "age": "people", "hhsize": "people",
               "married": "people", "native": "people", "pop": "people", "rent": "house", "homevalue": "house",
               "homeowners": "house", "year": "house", "alone": "house", "commute": "car", "drivealone": "car",
               "novehicle": "car", "wfh": "laptop", "internet": "laptop", "transit": "train", "bachelors": "cap",
               "foreign": "bubbles", "spanish": "bubbles", "veterans": "medal", "bikewalk": "bike",
+              "m_gainers": "chart", "m_losers": "chart", "m_mcap": "coins", "m_volume": "chart", "m_sectors": "chart", "m_mag7": "chart",
               "gdp_pc": "coins", "gdp": "coins", "wpop": "people", "life": "heart", "unemp": "people", "infl": "coins",
               "wnet": "laptop", "co2": "leaf", "wurban": "house", "educ": "cap", "health": "heart", "fert": "people",
               "old": "people", "exports": "globe", "renew": "leaf", "infant": "heart", "mobile": "laptop", "forest": "leaf",

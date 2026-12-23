@@ -80,6 +80,20 @@
   <label class="check"><input type="checkbox" name="send_tiktok_image" {{ 'checked' if s.send_tiktok_image }}> TikTok (photo)</label>
   <p class="hint">Données officielles : U.S. Census Bureau (États-Unis) et Banque mondiale (pays), source indiquée sur l'image. Texte en anglais. La plateforme doit aussi être active dans « Publication ». TikTok n'accepte les photos que depuis une adresse vérifiée dans son portail.</p>
 </div>
+<div class="card"><h2>Marchés (Page Facebook dédiée)</h2>
+  <label class="check"><input type="checkbox" name="markets_on" {{ 'checked' if s.markets_on }}> Activer le service Marchés (classements boursiers et actualités)</label>
+  <label class="check"><input type="checkbox" name="markets_test" {{ 'checked' if s.markets_test }}> Mode test : tout est préparé et enregistré, rien n'est envoyé à Facebook</label>
+  <div class="row2"><div><label for="mb">Classement du jour à (heure de New York)</label><input id="mb" type="time" name="markets_board_at" value="{{ s.markets_board_at }}" required></div></div>
+  <label class="check"><input type="checkbox" name="markets_news" {{ 'checked' if s.markets_news }}> Publier des textes sur les actualités importantes</label>
+  <div class="row2">
+    <div><label for="mn">Au plus par jour</label><input id="mn" type="number" name="markets_news_max" min="0" max="10" value="{{ s.markets_news_max }}"></div>
+    <div><label for="ms">Importance minimale (5 à 10)</label><input id="ms" type="number" name="markets_news_min_score" min="5" max="10" value="{{ s.markets_news_min_score }}"></div>
+  </div>
+  <label class="check"><input type="checkbox" name="markets_news_approval" {{ 'checked' if s.markets_news_approval }}> Je valide chaque actualité avant publication (page Marchés)</label>
+  <label class="check"><input type="checkbox" name="markets_news_link" {{ 'checked' if s.markets_news_link }}> Ajouter le lien de la source</label>
+  <label class="check"><input type="checkbox" name="markets_earnings" {{ 'checked' if s.markets_earnings }}> Dimanche 18 h : les résultats d'entreprises de la semaine à venir</label>
+  <p class="hint">Contenu informatif uniquement, sans conseil ni prévision. Les textes sont réécrits et vérifiés par le code (chiffres, mots interdits, copie). Page, jeton et clés : fichier markets.env.</p>
+</div>
 <div class="card"><h2>Récapitulatif de l'actualité</h2>
   <label class="check"><input type="checkbox" name="daily_news_short" {{ 'checked' if s.daily_news_short }}> Short d'actualité des deux jours précédents (lundi à samedi)</label>
   <div class="row2"><div><label for="ns">Durée du Short d'actualité (s)</label><input id="ns" type="number" name="news_short_seconds" min="30" max="120" step="5" value="{{ s.news_short_seconds }}"></div></div>
