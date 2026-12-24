@@ -69,7 +69,13 @@ def facebook():
     r = requests.get(f"https://graph.facebook.com/{os.environ.get('FB_GRAPH_VERSION') or 'v23.0'}/{page}", params={"fields": "name,id", "access_token": token}, timeout=30)
     if not r.ok:
         raise RuntimeError(f"{r.status_code} {r.text[:200]} — MARKETS_FB_PAGE_ID doit être l'identifiant numérique de la Page (pas celui du profil personnel)")
-    return f"Page « {r.json().get('name')} » (id {r.json().get('id')})"
+    j = r.json()
+    own = os.environ.get("MARKETS_FB_ACCESS_TOKEN") or os.environ.get("FB_ACCESS_TOKEN") or os.environ.get("IG_ACCESS_TOKEN", "")
+    if token == own or not j.get("name"):
+        raise RuntimeError(f"Page vue sans nom (id {j.get('id')}) et sans jeton de Page : le jeton n'a pas les droits sur cette Page. "
+                           "Il faut être administrateur de la Page (contrôle total) et un jeton avec pages_show_list, pages_manage_posts, pages_read_engagement ; "
+                           "si le jeton est celui d'un utilisateur système, assigner la Page à cet utilisateur dans Meta Business Suite")
+    return f"Page « {j.get('name')} » (id {j.get('id')}), jeton de Page obtenu"
 
 
 for n, f in [("clé FMP", fmp_key), ("liste S&P 500", sp500), ("champs de cotation", quote_fields), ("classements", snapshot),

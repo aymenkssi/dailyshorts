@@ -74,7 +74,10 @@ def get_text(url, retries=3, timeout=45):
         try:
             r = requests.get(url, timeout=timeout, headers=UA)
             r.raise_for_status()
-            return r.text
+            try:
+                return r.content.decode("utf-8-sig")   # sinon requests devine mal l'encodage (flux de la Fed avec BOM)
+            except UnicodeDecodeError:
+                return r.text
         except requests.RequestException as e:
             err = e
             time.sleep(2 * (attempt + 1))
