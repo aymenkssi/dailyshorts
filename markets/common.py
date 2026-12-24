@@ -18,7 +18,10 @@ NY = ZoneInfo("America/New_York")
 STATE = store.STATE / "markets"
 OUT = store.OUTPUT / "markets"
 LOG_FILE = OUT / "markets.log"
-UA = {"User-Agent": "Mozilla/5.0 (compatible; dailyshorts-markets/1.0)"}
+# Certains sites officiels (Fed, BLS) refusent les clients sans identité : agent navigateur + contact (MARKETS_CONTACT = ton e-mail)
+UA = {"User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36 ClosingRanksBot/1.0"
+                    + (f" (contact: {os.environ['MARKETS_CONTACT']})" if os.environ.get("MARKETS_CONTACT") else ""),
+      "Accept": "application/rss+xml, application/xml, text/xml, application/json;q=0.9, */*;q=0.8"}
 
 
 def now_ny():

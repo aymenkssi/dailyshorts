@@ -52,7 +52,10 @@ def _epoch(txt):
 def parse_feed(xml_text, source, tier=1):
     """RSS 2.0 ou Atom → éléments normalisés."""
     out = []
-    root = ET.fromstring(xml_text)
+    try:
+        root = ET.fromstring(xml_text.lstrip("\ufeff \r\n\t"))
+    except ET.ParseError as e:
+        raise RuntimeError(f"réponse qui n'est pas un flux RSS (page web ou blocage ?) : {xml_text[:60]!r}") from e
     for it in root.iter():
         if _tag(it) not in ("item", "entry"):
             continue

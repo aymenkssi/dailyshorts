@@ -66,10 +66,10 @@ def facebook():
     from . import publish as PUB
     page, token = PUB.page_token()
     import requests
-    r = requests.get(f"https://graph.facebook.com/{os.environ.get('FB_GRAPH_VERSION') or 'v23.0'}/{page}", params={"fields": "name,fan_count", "access_token": token}, timeout=30)
+    r = requests.get(f"https://graph.facebook.com/{os.environ.get('FB_GRAPH_VERSION') or 'v23.0'}/{page}", params={"fields": "name,id", "access_token": token}, timeout=30)
     if not r.ok:
-        raise RuntimeError(f"{r.status_code} {r.text[:200]}")
-    return f"Page « {r.json().get('name')} »"
+        raise RuntimeError(f"{r.status_code} {r.text[:200]} — MARKETS_FB_PAGE_ID doit être l'identifiant numérique de la Page (pas celui du profil personnel)")
+    return f"Page « {r.json().get('name')} » (id {r.json().get('id')})"
 
 
 for n, f in [("clé FMP", fmp_key), ("liste S&P 500", sp500), ("champs de cotation", quote_fields), ("classements", snapshot),
