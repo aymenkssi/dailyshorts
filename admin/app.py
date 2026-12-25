@@ -501,7 +501,7 @@ def markets_page(request: Request):
     return page(request, "markets", s=store.get_settings(), alive=bool(hb) and time.time() - hb.get("ts", 0) < 180,
                 boards_today=st.get("boards", {}).get(day, []), news_today=st.get("news", {}).get(day, 0),
                 last_error=st.get("last_error"), queue=queue, posts=posts, log=log, boards=MARKET_BOARDS,
-                waiting=mq.commands(), configured=bool(os.environ.get("MARKETS_FB_PAGE_ID", "").strip()))
+                waiting=mq.commands(), configured=bool(hb.get("configured")))
 
 
 @app.post("/marches/queue/{item_id}/{action}")

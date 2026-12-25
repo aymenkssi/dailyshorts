@@ -216,7 +216,9 @@ def tick():
     settings = store.get_settings()
     now = C.now_ny()
     s = st()
-    C.write("heartbeat.json", {"ts": time.time(), "on": settings["markets_on"], "test": settings["markets_test"]})
+    tok = os.environ.get("MARKETS_FB_ACCESS_TOKEN") or os.environ.get("FB_ACCESS_TOKEN") or os.environ.get("IG_ACCESS_TOKEN", "")
+    configured = bool(os.environ.get("MARKETS_FB_PAGE_ID", "").strip() and tok.strip() and tok.strip() != "...")
+    C.write("heartbeat.json", {"ts": time.time(), "on": settings["markets_on"], "test": settings["markets_test"], "configured": configured})
     if not settings["markets_on"]:
         return
     day = now.date().isoformat()
