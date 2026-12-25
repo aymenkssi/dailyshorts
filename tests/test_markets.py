@@ -141,8 +141,8 @@ C.get_json = _gj
 # 5c. repli gratuit : offre FMP sans accès (402) → Wikipédia + Finnhub
 _real_get_text, _real_get_json, _real_sleep = C.get_text, C.get_json, time.sleep
 sym = lambda i: chr(65 + i // 676) + chr(65 + i // 26 % 26) + chr(65 + i % 26)  # noqa: E731
-rows = "".join(f"<tr><td><a>{sym(i)}</a></td><td><a>Company {i}</a></td><td>{'Information Technology' if i % 2 else 'Financials'}</td></tr>" for i in range(500))
-wiki_html = '<table id="constituents"><tr><th>Symbol</th></tr>' + rows + "</table>"
+rows = "".join(f'<tr>\n<td><a rel="nofollow" class="external text" href="https://x/{sym(i)}">{sym(i)}</a>\n</td>\n<td><a href="/wiki/C{i}" title="C">Company {i}</a></td>\n<td>{"Information Technology" if i % 2 else "Financials"}</td>\n<td>Hardware</td></tr>' for i in range(500))
+wiki_html = '<table class="infobox"><tr><td>A</td><td>b</td><td>c</td></tr></table><table class="wikitable sortable sticky-header" id="constituents">\n<tbody><tr><th>Symbol</th><th>Security</th></tr>' + rows + "</tbody></table><table><tr><td>X</td></tr></table>"
 os.environ["FINNHUB_API_KEY"] = "k"
 os.environ["FMP_API_KEY"] = "k"
 for f in ("sp500.json", "provider.json", "history.json", "today.json"):

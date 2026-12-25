@@ -58,19 +58,24 @@ def constituents():
 
 
 def wiki_constituents():
-    """S&P 500 depuis la page publique Wikipédia (symbole, nom, secteur) : repli sans clé."""
+    """S&P 500 depuis la page publique Wikipédia (symbole, nom, secteur) : repli sans clé.
+    Analyse tolérante : on prend le premier tableau de la page dont les lignes ressemblent à « SYMBOLE | Société | Secteur »."""
     import html as _h
     import re
     page = C.get_text("https://en.wikipedia.org/wiki/List_of_S%26P_500_companies")
-    table = page.split('id="constituents"', 1)[-1].split("</table>", 1)[0]
-    syms = {}
-    for row in re.findall(r"<tr>(.*?)</tr>", table, flags=re.S):
-        cells = [_h.unescape(re.sub(r"<[^>]+>", "", c)).strip() for c in re.findall(r"<td[^>]*>(.*?)</td>", row, flags=re.S)]
-        if len(cells) >= 3 and re.fullmatch(r"[A-Z]{1,5}([.\-][A-Z])?", cells[0]):
-            syms[cells[0].replace("-", ".")] = {"name": cells[1], "sector": cells[2]}
-    if len(syms) < 450:
-        raise RuntimeError(f"liste Wikipédia du S&P 500 inattendue ({len(syms)} lignes)")
-    return syms
+    best = {}
+    for table in re.findall(r"<table\b.*?</table>", page, flags=re.S | re.I):
+        syms = {}
+        for row in re.findall(r"<tr\b[^>]*>(.*?)</tr>", table, flags=re.S | re.I):
+            cells = [_h.unescape(re.sub(r"<[^>]+>", "", c)).replace("\xa0", " ").strip()
+                     for c in re.findall(r"<t[dh]\b[^>]*>(.*?)</t[dh]>", row, flags=re.S | re.I)]
+            if len(cells) >= 3 and re.fullmatch(r"[A-Z]{1,5}([.\-][A-Z])?", cells[0]) and cells[1] and cells[2]:
+                syms[cells[0].replace("-", ".")] = {"name": cells[1], "sector": cells[2]}
+        if len(syms) > len(best):
+            best = syms
+    if len(best) < 450:
+        raise RuntimeError(f"liste Wikipédia du S&P 500 inattendue ({len(best)} lignes lues, page de {len(page)} caractères : {page[:80]!r})")
+    return best
 
 
 def _num(row, *keys):
