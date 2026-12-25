@@ -26,6 +26,7 @@ now = C.now_ny()
 TODAY = now.date()
 ts = dt.datetime.combine(TODAY, dt.time(16, 0), C.NY).timestamp()
 syms = [f"S{i:03d}" for i in range(500)]
+_orig_constituents, _orig_quotes = D.constituents, D.quotes
 D.constituents = lambda: {s: {"name": f"Company {i}", "sector": "Tech"} for i, s in enumerate(syms)}
 
 
@@ -135,6 +136,51 @@ C.get_json = lambda url, params=None, **k: [{"headline": "Company 7 wins a big c
 mv = N.movers_items()
 check("mouvement du jour : actualité reprise avec le % dans la source", len(mv) == 1 and "+12.3%" in mv[0]["summary"])
 C.get_json = _gj
+
+
+# 5c. repli gratuit : offre FMP sans accès (402) → Wikipédia + Finnhub
+_real_get_text, _real_get_json, _real_sleep = C.get_text, C.get_json, time.sleep
+sym = lambda i: chr(65 + i // 676) + chr(65 + i // 26 % 26) + chr(65 + i % 26)  # noqa: E731
+rows = "".join(f"<tr><td><a>{sym(i)}</a></td><td><a>Company {i}</a></td><td>{'Information Technology' if i % 2 else 'Financials'}</td></tr>" for i in range(500))
+wiki_html = '<table id="constituents"><tr><th>Symbol</th></tr>' + rows + "</table>"
+os.environ["FINNHUB_API_KEY"] = "k"
+os.environ["FMP_API_KEY"] = "k"
+for f in ("sp500.json", "provider.json", "history.json", "today.json"):
+    (C.STATE / f).unlink(missing_ok=True) if hasattr(C, "STATE") else None
+C.write("sp500.json", {}); C.write("provider.json", {}); C.write("history.json", {}); C.write("today.json", {})
+now_ts = time.time()
+
+
+def fake_json(url, params=None, **k):
+    if "financialmodelingprep" in url:
+        raise RuntimeError("accès refusé (402) par " + url)
+    if "finnhub.io/api/v1/quote" in url:
+        return {"c": 100.0, "dp": random.uniform(-3, 3), "t": now_ts}
+    return _real_get_json(url, params, **k)
+
+
+C.get_text = lambda url, **k: wiki_html if "wikipedia" in url else _real_get_text(url, **k)
+C.get_json = fake_json
+time.sleep = lambda x: None
+_mock_cons, _mock_quotes = D.constituents, D.quotes
+D.constituents, D.quotes = _orig_constituents, _orig_quotes
+try:
+    cons_fb = D.constituents()
+    check("repli : liste du S&P 500 lue sur Wikipédia", len(cons_fb) == 500 and cons_fb[sym(1)]["sector"] == "Information Technology")
+    q_fb = D.quotes([sym(1), sym(2)])
+    check("repli : cotations Finnhub sans volume", len(q_fb) == 2 and q_fb[sym(1)]["vol"] == 0.0)
+    check("repli : le refus FMP est mémorisé pour la journée", D._fmp_refused())
+    try:
+        ds_v, _ = D.build("volume", {"day": C.now_ny().date().isoformat(), "quotes": {s: {**q_fb[sym(1)], "name": s} for s in cons_fb}, "constituents": cons_fb})
+        check("repli : classement volume refusé", False)
+    except RuntimeError:
+        check("repli : classement volume refusé (données absentes)", True)
+    sl = D.todays_slots(2)
+    check("repli : créneaux avec classements de secours", sl[1][0] == "volume" and "sectors" in sl[1])
+finally:
+    C.get_text, C.get_json, time.sleep = _real_get_text, _real_get_json, _real_sleep
+    D.constituents, D.quotes = _mock_cons, _mock_quotes
+    C.write("provider.json", {})
 
 # 6. file d'approbation, historique
 Q.add({"id": "abc12345abc12345", "kind": "news", "text": "x", "title": "t"})

@@ -36,10 +36,13 @@ def quote_fields():
         raise RuntimeError(f"seulement {len(q)}/3 cotations lisibles : champs de la réponse FMP différents de ceux attendus")
     a = q["AAPL"]
     import datetime as dt
-    return f"AAPL {a['price']:.2f} ({a['chg']:+.2f}%), cotation du {dt.datetime.fromtimestamp(a['ts'], C.NY):%Y-%m-%d %H:%M} ET"
+    src = " [source : Finnhub, repli gratuit]" if D._fmp_refused() else ""
+    return f"{src}AAPL {a['price']:.2f} ({a['chg']:+.2f}%), cotation du {dt.datetime.fromtimestamp(a['ts'], C.NY):%Y-%m-%d %H:%M} ET"
 
 
 def snapshot():
+    if D._fmp_refused():
+        return "repli Finnhub actif : la collecte complète (~9 min, 1 appel par société) n'est pas lancée par ce contrôle ; elle se fera à 16:40 ET"
     try:
         snap = D.snapshot()
     except D.MarketClosed as e:

@@ -43,11 +43,33 @@ def constituents():
     week = C.now_ny().strftime("%G-%V")
     if cache.get("week") == week and len(cache.get("symbols", {})) >= 450:
         return cache["symbols"]
-    rows = fmp("sp500-constituent")
-    if not isinstance(rows, list) or len(rows) < 450:
-        raise RuntimeError(f"liste du S&P 500 inattendue ({len(rows) if isinstance(rows, list) else type(rows).__name__} lignes)")
-    syms = {r["symbol"]: {"name": r.get("name") or r["symbol"], "sector": r.get("sector", "")} for r in rows if r.get("symbol")}
+    try:
+        rows = fmp("sp500-constituent")
+        if not isinstance(rows, list) or len(rows) < 450:
+            raise RuntimeError(f"liste du S&P 500 inattendue ({len(rows) if isinstance(rows, list) else type(rows).__name__} lignes)")
+        syms = {r["symbol"]: {"name": r.get("name") or r["symbol"], "sector": r.get("sector", "")} for r in rows if r.get("symbol")}
+    except RuntimeError as e:
+        if "(402)" not in str(e) and "(403)" not in str(e):
+            raise
+        C.emit("FMP : liste du S&P 500 non incluse dans l'offre → repli sur Wikipédia")
+        syms = wiki_constituents()
     C.write("sp500.json", {"week": week, "symbols": syms})
+    return syms
+
+
+def wiki_constituents():
+    """S&P 500 depuis la page publique Wikipédia (symbole, nom, secteur) : repli sans clé."""
+    import html as _h
+    import re
+    page = C.get_text("https://en.wikipedia.org/wiki/List_of_S%26P_500_companies")
+    table = page.split('id="constituents"', 1)[-1].split("</table>", 1)[0]
+    syms = {}
+    for row in re.findall(r"<tr>(.*?)</tr>", table, flags=re.S):
+        cells = [_h.unescape(re.sub(r"<[^>]+>", "", c)).strip() for c in re.findall(r"<td[^>]*>(.*?)</td>", row, flags=re.S)]
+        if len(cells) >= 3 and re.fullmatch(r"[A-Z]{1,5}([.\-][A-Z])?", cells[0]):
+            syms[cells[0].replace("-", ".")] = {"name": cells[1], "sector": cells[2]}
+    if len(syms) < 450:
+        raise RuntimeError(f"liste Wikipédia du S&P 500 inattendue ({len(syms)} lignes)")
     return syms
 
 
@@ -59,10 +81,54 @@ def _num(row, *keys):
     return None
 
 
-def quotes(symbols):
-    """Cotations normalisées par paquets de 100 : {symbole: {price, chg, mcap, vol, name, ts}}."""
+def finnhub_quotes(symbols):
+    """Repli gratuit : une cotation par symbole (limite 60 par minute, soit ~9 minutes pour l'indice).
+    Pas de volume ni de capitalisation : ces deux classements sont alors ignorés."""
+    import time
+    key = os.environ.get("FINNHUB_API_KEY", "").strip()
+    if not key or key == "...":
+        raise RuntimeError("FINNHUB_API_KEY manquante : nécessaire quand l'offre FMP ne donne pas accès aux cotations")
     out = {}
+    for sym in symbols:
+        for attempt in range(3):
+            try:
+                r = C.get_json("https://finnhub.io/api/v1/quote", params={"symbol": sym, "token": key}, retries=1)
+                break
+            except RuntimeError as e:
+                if "429" not in str(e):
+                    r = None
+                    break
+                time.sleep(30)
+        else:
+            r = None
+        time.sleep(1.1)
+        if isinstance(r, dict) and r.get("c") and r.get("dp") is not None and r.get("t"):
+            out[sym] = {"price": float(r["c"]), "chg": float(r["dp"]), "mcap": 0.0, "vol": 0.0, "name": sym, "ts": float(r["t"])}
+    return out
+
+
+def _fmp_refused():
+    """Vrai si l'offre FMP a déjà refusé les cotations aujourd'hui (évite de réessayer à chaque appel)."""
+    return C.read("provider.json", {}).get("day") == C.now_ny().date().isoformat()
+
+
+def quotes(symbols):
+    """Cotations normalisées : {symbole: {price, chg, mcap, vol, name, ts}} (FMP, sinon Finnhub)."""
     syms = list(symbols)
+    if _fmp_refused():
+        return finnhub_quotes(syms)
+    try:
+        return _fmp_quotes(syms)
+    except RuntimeError as e:
+        if "(402)" not in str(e) and "(403)" not in str(e):
+            raise
+        C.emit("FMP : cotations non incluses dans l'offre → repli sur Finnhub (sans volume ni capitalisation)")
+        C.write("provider.json", {"day": C.now_ny().date().isoformat(), "name": "finnhub"})
+        return finnhub_quotes(syms)
+
+
+def _fmp_quotes(syms):
+    out = {}
     for i in range(0, len(syms), 100):
         rows = fmp("batch-quote", symbols=",".join(syms[i:i + 100]))
         if not isinstance(rows, list):
@@ -86,6 +152,9 @@ def snapshot(force=False):
         return load_snapshot(today.isoformat())
     cons = constituents()
     q = quotes(list(cons) + list(SECTOR_ETFS))
+    for sym, v in q.items():
+        if v["name"] == sym and sym in cons:
+            v["name"] = cons[sym]["name"]
     n_sp = sum(1 for s in q if s in cons)
     if n_sp < 450:
         raise RuntimeError(f"seulement {n_sp} cotations du S&P 500 reçues (450 minimum) : données refusées")
@@ -191,6 +260,8 @@ def _build(kind, snap):
 
     if kind == "volume":
         top = sorted(sp, key=lambda s: -sp[s]["price"] * sp[s]["vol"])[:10]
+        if not sp[top[0]]["vol"]:
+            raise RuntimeError("volumes absents des cotations")
         vals = {s: sp[s]["price"] * sp[s]["vol"] for s in top}
         ds = _ds("m_volume", "MOST TRADED STOCKS", "Dollar volume traded, US$", money)
         b = _board(vals, names, day, "TODAY", "S&P 500 stock", ctx(top))
@@ -302,7 +373,9 @@ KINDS = ["gainers", "losers", "mcap", "volume", "sectors", "mag7", "week_gainers
 
 def todays_slots(weekday):
     """[créneau 1, créneau 2] : listes de classements de repli (None = autre travail ce jour-là)."""
-    return PLAN.get(weekday, [None, None])
+    slots = PLAN.get(weekday, [None, None])
+    # volume / capitalisation indisponibles avec le repli gratuit : on retombe sur un autre classement
+    return [(sl + [k for k in ("sectors", "mag7", "gainers") if k not in sl]) if sl else sl for sl in slots]
 
 
 def last_snapshot(max_age_days=4):
