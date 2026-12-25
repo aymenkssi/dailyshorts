@@ -83,6 +83,32 @@
   </div>
   <p class="hint">Les images restent symboliques (lieux, objets, foules anonymes) : jamais de personne réelle reconnaissable.</p>
 </div>
+<div class="card"><h2>Marchés (Page Facebook dédiée)</h2>
+  <label class="check"><input type="checkbox" name="markets_on" {{ 'checked' if s.markets_on }}> Actif</label>
+  <label class="check"><input type="checkbox" name="markets_test" {{ 'checked' if s.markets_test }}> Mode test : rien n'est envoyé à Facebook (résultats dans output/markets/test/)</label>
+  <div class="row2">
+    <div><label for="mb1">1er classement (heure de New York)</label><input id="mb1" type="time" name="markets_board_at" value="{{ s.markets_board_at }}" required></div>
+    <div><label for="mb2">2e classement (heure de New York)</label><input id="mb2" type="time" name="markets_board2_at" value="{{ s.markets_board2_at }}" required></div>
+  </div>
+  <p class="hint">Deux classements par jour, du lundi au samedi. 16:40 et 20:00 à New York = 22:40 et 02:00 à Paris.</p>
+  <label class="check"><input type="checkbox" name="markets_news" {{ 'checked' if s.markets_news }}> Actualités de marché en texte (Fed, SEC, BLS, gros mouvements)</label>
+  <div class="row2">
+    <div><label for="mnm">Au plus par jour</label><input id="mnm" type="number" name="markets_news_max" min="0" max="10" value="{{ s.markets_news_max }}"></div>
+    <div><label for="mns">Importance minimale (5 à 10)</label><input id="mns" type="number" name="markets_news_min_score" min="5" max="10" value="{{ s.markets_news_min_score }}"></div>
+  </div>
+  <label class="check"><input type="checkbox" name="markets_news_approval" {{ 'checked' if s.markets_news_approval }}> Valider chaque actualité avant publication</label>
+  <label class="check"><input type="checkbox" name="markets_news_link" {{ 'checked' if s.markets_news_link }}> Ajouter le lien de la source en commentaire</label>
+  <label class="check"><input type="checkbox" name="markets_earnings" {{ 'checked' if s.markets_earnings }}> Résultats de la semaine (dimanche 18:00 New York)</label>
+  <label class="check"><input type="checkbox" name="markets_info" {{ 'checked' if s.markets_info }}> Infographie États-Unis / monde le samedi</label>
+  <div class="row2"><div><label for="mi">Heure de l'infographie (New York)</label><input id="mi" type="time" name="markets_info_at" value="{{ s.markets_info_at }}" required></div></div>
+  <label class="check"><input type="checkbox" name="info_usa" {{ 'checked' if s.info_usa }}> États-Unis</label>
+  <label class="check"><input type="checkbox" name="info_world" {{ 'checked' if s.info_world }}> Monde</label>
+  <label class="check"><input type="checkbox" name="info_europe" {{ 'checked' if s.info_europe }}> Europe</label>
+  <label class="check"><input type="checkbox" name="info_americas" {{ 'checked' if s.info_americas }}> Amériques</label>
+  <label class="check"><input type="checkbox" name="info_china" {{ 'checked' if s.info_china }}> Chine</label>
+  <label class="check"><input type="checkbox" name="info_ai" {{ 'checked' if s.info_ai }}> Accroche et fait rédigés par l'IA</label>
+  <p class="hint">Informatif uniquement, jamais de conseil d'investissement. Les clés et la Page se règlent dans markets.env sur le serveur.</p>
+</div>
 <div class="card"><h2>Voix et musique</h2>
   <label for="v">Voix des histoires</label>
   <select id="v" name="kokoro_voice">
