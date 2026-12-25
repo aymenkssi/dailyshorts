@@ -475,6 +475,8 @@ Garde-fous des textes d'actualité (appliqués par le code, pas par l'IA) : aucu
 À vérifier avant de monétiser : les conditions d'usage de l'offre FMP choisie (l'offre gratuite peut exclure un usage commercial) ; le programme de monétisation Facebook (sur invitation) et ses règles sur les contenus répétitifs/non originaux.
 **Sans offre FMP payante** (erreur 402) : le service bascule seul sur Wikipédia (liste du S&P 500) et Finnhub (cotations, ~9 min par collecte, nécessite `FINNHUB_API_KEY`). Les classements volume et capitalisation sont alors remplacés par un autre classement (secteurs, Magnificent 7 ou hausses). Avec une offre FMP incluant `batch-quote`, tout est rétabli sans rien changer.
 
+**Sortie par une IP américaine (facultatif)** : `MARKETS_PROXY=` dans `markets.env` (proxy HTTP ou SOCKS d'un serveur situé aux États-Unis). Seuls les appels vers Facebook passent par là ; `markets.check` affiche l'IP de sortie.
+
 **Deux classements par jour** (heure de New York, réglables) : le 1er à 16:40 après la clôture, le 2e à 20:00 (soirée américaine). Programme : lundi hausses de la semaine + secteurs ; mardi hausses du jour + capitalisations ; mercredi baisses + titres les plus échangés ; jeudi hausses + volumes ; vendredi secteurs de la semaine + Magnificent 7 ; samedi infographie statistique + baisses de la semaine ; dimanche calendrier des résultats (texte).
 **Actualités texte** (jusqu'à 4 par jour, lundi à vendredi, 6 h 30 à 21 h) : communiqués Fed / SEC / BLS, fil Finnhub, et actualités des sociétés du S&P 500 qui ont bougé de 7 % ou plus à la dernière séance (nécessite `FINNHUB_API_KEY`). Pas de classement les jours fériés (données non datées du jour).
 

@@ -10,6 +10,21 @@ from publish import platforms as P
 from . import common as C
 
 
+def proxies():
+    """Proxy (par exemple américain) réservé aux appels Facebook : MARKETS_PROXY=http://utilisateur:motdepasse@hôte:port
+    ou socks5h://hôte:port. Vide = connexion directe. Les autres appels (données, actualités) ne passent pas par là."""
+    u = os.environ.get("MARKETS_PROXY", "").strip()
+    return {"http": u, "https": u} if u else None
+
+
+def fb_get(url, **kw):
+    return requests.get(url, proxies=proxies(), **kw)
+
+
+def fb_post(url, **kw):
+    return requests.post(url, proxies=proxies(), **kw)
+
+
 def page_token():
     """(identifiant de Page, jeton de Page). MARKETS_FB_ACCESS_TOKEN, sinon le jeton déjà utilisé pour l'autre Page
     (un jeton d'utilisateur système couvre toutes les Pages du portefeuille business)."""
@@ -18,7 +33,7 @@ def page_token():
     if not page or page == "..." or not tok or tok == "...":
         raise RuntimeError("Page non configurée : MARKETS_FB_PAGE_ID et un jeton (MARKETS_FB_ACCESS_TOKEN ou FB_ACCESS_TOKEN) dans markets.env")
     try:
-        r = requests.get(f"{P._fb_base()}/{page}", params={"fields": "access_token", "access_token": tok}, timeout=30)
+        r = fb_get(f"{P._fb_base()}/{page}", params={"fields": "access_token", "access_token": tok}, timeout=30)
         if r.ok and r.json().get("access_token"):
             return page, r.json()["access_token"]
     except requests.RequestException:
@@ -32,7 +47,7 @@ def _fail(r):
 
 def post_text(text):
     page, token = page_token()
-    r = requests.post(f"{P._fb_base()}/{page}/feed", timeout=90, data={"message": text, "published": "true", "access_token": token})
+    r = fb_post(f"{P._fb_base()}/{page}/feed", timeout=90, data={"message": text, "published": "true", "access_token": token})
     if not r.ok:
         _fail(r)
     return r.json().get("id", "")
@@ -41,7 +56,7 @@ def post_text(text):
 def post_photo(jpg, text):
     page, token = page_token()
     with open(jpg, "rb") as f:
-        r = requests.post(f"{P._fb_base()}/{page}/photos", timeout=180,
+        r = fb_post(f"{P._fb_base()}/{page}/photos", timeout=180,
                           data={"caption": text, "published": "true", "access_token": token}, files={"source": f})
     if not r.ok:
         _fail(r)

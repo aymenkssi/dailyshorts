@@ -182,6 +182,18 @@ finally:
     D.constituents, D.quotes = _mock_cons, _mock_quotes
     C.write("provider.json", {})
 
+# 5d. proxy réservé à Facebook
+os.environ.pop("MARKETS_PROXY", None)
+check("proxy : aucun par défaut", PUB.proxies() is None)
+os.environ["MARKETS_PROXY"] = "socks5h://u:p@10.0.0.1:1080"
+seen = {}
+_rg = PUB.requests.get
+PUB.requests.get = lambda url, **k: seen.update(proxies=k.get("proxies")) or type("R", (), {"ok": True, "json": lambda self: {}})()
+PUB.fb_get("https://graph.facebook.com/x")
+PUB.requests.get = _rg
+check("proxy : appliqué aux appels Facebook", seen["proxies"] == {"http": "socks5h://u:p@10.0.0.1:1080", "https": "socks5h://u:p@10.0.0.1:1080"})
+os.environ.pop("MARKETS_PROXY")
+
 # 6. file d'approbation, historique
 Q.add({"id": "abc12345abc12345", "kind": "news", "text": "x", "title": "t"})
 check("file : ajout", len(Q.items()) == 1)

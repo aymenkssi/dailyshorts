@@ -67,9 +67,17 @@ def rss():
 
 def facebook():
     from . import publish as PUB
+    ip = ""
+    if PUB.proxies():
+        import requests
+        try:
+            who = requests.get("https://api.ipify.org?format=json", proxies=PUB.proxies(), timeout=20).json()["ip"]
+            ip = f" — sortie par le proxy, IP {who}"
+        except (requests.RequestException, ValueError, KeyError) as e:
+            raise RuntimeError(f"MARKETS_PROXY défini mais injoignable : {str(e)[:120]}")
     page, token = PUB.page_token()
     import requests
-    r = requests.get(f"https://graph.facebook.com/{os.environ.get('FB_GRAPH_VERSION') or 'v23.0'}/{page}", params={"fields": "name,id", "access_token": token}, timeout=30)
+    r = PUB.fb_get(f"https://graph.facebook.com/{os.environ.get('FB_GRAPH_VERSION') or 'v23.0'}/{page}", params={"fields": "name,id", "access_token": token}, timeout=30)
     if not r.ok:
         raise RuntimeError(f"{r.status_code} {r.text[:200]} — MARKETS_FB_PAGE_ID doit être l'identifiant numérique de la Page (pas celui du profil personnel)")
     j = r.json()
@@ -78,7 +86,7 @@ def facebook():
         raise RuntimeError(f"Page vue sans nom (id {j.get('id')}) et sans jeton de Page : le jeton n'a pas les droits sur cette Page. "
                            "Il faut être administrateur de la Page (contrôle total) et un jeton avec pages_show_list, pages_manage_posts, pages_read_engagement ; "
                            "si le jeton est celui d'un utilisateur système, assigner la Page à cet utilisateur dans Meta Business Suite")
-    return f"Page « {j.get('name')} » (id {j.get('id')}), jeton de Page obtenu"
+    return f"Page « {j.get('name')} » (id {j.get('id')}), jeton de Page obtenu{ip}"
 
 
 for n, f in [("clé FMP", fmp_key), ("liste S&P 500", sp500), ("champs de cotation", quote_fields), ("classements", snapshot),

@@ -10,7 +10,7 @@ RUN apt-get update \
  && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app
-RUN pip install "requests>=2.31" "Pillow>=10.0" "python-dotenv>=1.0" numpy cairosvg
+RUN pip install "requests[socks]>=2.31" "Pillow>=10.0" "python-dotenv>=1.0" numpy cairosvg
 
 COPY . .
 
